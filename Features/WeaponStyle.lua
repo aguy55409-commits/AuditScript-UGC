@@ -14,8 +14,6 @@ function WeaponStyle.new(app)
     return setmetatable({
         app = app,
         _renderBound = false,
-        _wpHooked = false,
-        _wpRestore = {},
         _viewmodelUtil = nil,
     }, WeaponStyle)
 end
@@ -122,6 +120,15 @@ function WeaponStyle:_apply(cfg)
     if not cfg then
         return
     end
+    local ok, err = pcall(function()
+        self:_applyUnsafe(cfg)
+    end)
+    if not ok then
+        warn("[Audit] weapon style apply failed:", err)
+    end
+end
+
+function WeaponStyle:_applyUnsafe(cfg)
     local parts = self:_weaponParts()
     local wantTrans = math.clamp(cfg.transparency or 0, 0, 1)
     for _, part in ipairs(parts) do
@@ -130,7 +137,12 @@ function WeaponStyle:_apply(cfg)
             self:_restorePart(part)
         else
             part.Transparency = wantTrans
-            part.LocalTransparencyModifier = wantTrans
+            if wantTrans > 0 then
+                part.LocalTransparencyModifier = wantTrans
+            else
+                local baseLtm = part:GetAttribute("AuditBaseLTM")
+                part.LocalTransparencyModifier = type(baseLtm) == "number" and baseLtm or 0
+            end
             local matName = cfg.material
             if type(matName) == "string" and matName ~= "" and matName ~= "Default" then
                 local enumMat = Enum.Material[matName]
@@ -157,44 +169,6 @@ function WeaponStyle:_apply(cfg)
     end
 end
 
-function WeaponStyle:_hookWpFn(wp, key)
-    if type(wp[key]) ~= "function" then
-        return
-    end
-    if self._wpRestore[key] then
-        return
-    end
-    local oldFn = wp[key]
-    local selfRef = self
-    local function wrapped(...)
-        local ret = oldFn(...)
-        local live = selfRef.app.config.weapon
-        if live and live.enabled then
-            selfRef:_apply(live)
-        end
-        return ret
-    end
-    local replacement = wrapped
-    if newcclosure then
-        replacement = newcclosure(wrapped)
-    end
-    if hookfunction then
-        pcall(hookfunction, oldFn, replacement)
-        wp[key] = replacement
-        self._wpRestore[key] = function()
-            pcall(function()
-                hookfunction(replacement, oldFn)
-            end)
-            wp[key] = oldFn
-        end
-    else
-        wp[key] = replacement
-        self._wpRestore[key] = function()
-            wp[key] = oldFn
-        end
-    end
-end
-
 function WeaponStyle:_unbindRender()
     if not self._renderBound then
         return
@@ -205,30 +179,8 @@ function WeaponStyle:_unbindRender()
     end)
 end
 
-function WeaponStyle:_unhookPresentation()
-    for _, restore in pairs(self._wpRestore) do
-        pcall(restore)
-    end
-    self._wpRestore = {}
-    self._wpHooked = false
-end
-
-function WeaponStyle:_hookPresentation()
-    if self._wpHooked then
-        return
-    end
-    local wp = self:_weaponPresentation()
-    if type(wp) ~= "table" then
-        return
-    end
-    self._wpHooked = true
-    self:_hookWpFn(wp, "update")
-    self:_hookWpFn(wp, "fraction")
-end
-
 function WeaponStyle:start()
     self:_unbindRender()
-    self:_hookPresentation()
     local cfg = self.app.config.weapon
     if not cfg then
         return
@@ -246,7 +198,6 @@ end
 
 function WeaponStyle:stop()
     self:_unbindRender()
-    self:_unhookPresentation()
     self:_apply({ enabled = false })
 end
 

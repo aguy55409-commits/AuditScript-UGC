@@ -393,8 +393,6 @@ function PlaceProfile.ensureWeaponHooks()
         ...
     )
         local extraArgs = table.pack(...)
-        local silent = PlaceProfile.silentShot
-        local cam = workspace.CurrentCamera
         PlaceProfile._lastWeaponState = weaponState
         PlaceProfile._lastShotArgs = {
             shotTime = shotTime,
@@ -403,35 +401,38 @@ function PlaceProfile.ensureWeaponHooks()
             flag2 = flag2,
         }
 
-        local workLook = silent and silent.normalizeLook(look, cam) or look
+        local workLook = look
         local silentPoint = nil
-        for _, mod in ipairs(PlaceProfile._predictModifiers) do
-            local out = mod(weaponState, shotTime, flag1, workLook, flag2)
-            if type(out) == "table" then
-                if out.look ~= nil then
-                    workLook = out.look
-                end
-                if out.aimPoint then
-                    silentPoint = out.aimPoint
+        pcall(function()
+            local silent = PlaceProfile.silentShot
+            local cam = workspace.CurrentCamera
+            workLook = silent and silent.normalizeLook(look, cam) or look
+            for _, mod in ipairs(PlaceProfile._predictModifiers) do
+                local out = mod(weaponState, shotTime, flag1, workLook, flag2)
+                if type(out) == "table" then
+                    if out.look ~= nil then
+                        workLook = out.look
+                    end
+                    if out.aimPoint then
+                        silentPoint = out.aimPoint
+                    end
                 end
             end
-        end
-
-        if silentPoint and cam then
-            PlaceProfile._lastSilentPoint = silentPoint
-            if silent then
-                workLook = silent.buildLookAtTarget(workLook, cam, silentPoint)
+            if silentPoint and cam then
+                PlaceProfile._lastSilentPoint = silentPoint
+                if silent then
+                    workLook = silent.buildLookAtTarget(workLook, cam, silentPoint)
+                else
+                    local combat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
+                    if combat and combat.aimLookTable then
+                        workLook = combat.aimLookTable(workLook, silentPoint, cam.CFrame.Position)
+                    end
+                end
             else
-                local combat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
-                if combat and combat.aimLookTable then
-                    workLook = combat.aimLookTable(workLook, silentPoint, cam.CFrame.Position)
-                end
+                PlaceProfile._lastSilentPoint = nil
             end
-        else
-            PlaceProfile._lastSilentPoint = nil
-        end
-
-        PlaceProfile._lastWorkLook = workLook
+            PlaceProfile._lastWorkLook = workLook
+        end)
 
         local shotResult = origPredict(
             weaponState,
@@ -442,12 +443,16 @@ function PlaceProfile.ensureWeaponHooks()
             table.unpack(extraArgs, 1, extraArgs.n)
         )
 
-        if silentPoint and type(shotResult) == "table" and silent then
-            silent.clampShotResult(shotResult, cam, silentPoint, shotResult.origin)
-        end
+        pcall(function()
+            local silent = PlaceProfile.silentShot
+            local cam = workspace.CurrentCamera
+            if silentPoint and type(shotResult) == "table" and silent then
+                silent.clampShotResult(shotResult, cam, silentPoint, shotResult.origin)
+            end
+            local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
+            dispatchShot(origin, direction, extra)
+        end)
 
-        local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
-        dispatchShot(origin, direction, extra)
         return shotResult
     end)
     if restorePredict then
