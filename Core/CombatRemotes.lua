@@ -68,7 +68,7 @@ function CombatRemotes.combatPatchEnabled()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true or cfg.noSpread == true
+    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true or cfg.noSpread == true
 end
 
 function CombatRemotes.hookNeeded()

@@ -65,6 +65,10 @@ function NoSpreadHook.straightenFirePayload(payload)
         return payload
     end
     local audit = getgenv().BetaAudit
+    local cfg = audit and audit.config and audit.config.aim
+    if cfg and (cfg.silentAim == true or cfg.ragebot == true) then
+        return payload
+    end
     local cam = workspace.CurrentCamera
     if not cam then
         return payload
@@ -165,16 +169,9 @@ function NoSpreadHook.install()
     if not pp or not pp.addPredictModifier then
         return false
     end
-    NoSpreadHook._predictConn = pp.addPredictModifier(function(ws, _t, _f1, look)
-        if not noSpreadOn() then
-            return
-        end
-        NoSpreadHook.zeroWeaponBloom(ws)
-        local audit = getgenv().BetaAudit
-        local aimUtil = audit and audit.aimUtil
-        local cam = workspace.CurrentCamera
-        if aimUtil and cam and aimUtil.syncLookToCamera then
-            return { look = aimUtil.syncLookToCamera(cam, look, audit) }
+    NoSpreadHook._predictConn = pp.addPredictModifier(function(ws)
+        if noSpreadOn() then
+            NoSpreadHook.zeroWeaponBloom(ws)
         end
     end)
     hookShotDirection()

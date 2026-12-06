@@ -116,7 +116,7 @@ function UI.build(ctx)
 
     local RageBox = Tabs.Aim:AddLeftGroupbox("Ragebot")
     RageBox:AddToggle("Ragebot", {
-        Text = "Ragebot (visible targets only)",
+        Text = "Ragebot (silent rotations, visible only)",
         Default = state.config.aim.ragebot == true,
     })
     RageBox:AddSlider("RagebotFov", {
@@ -125,10 +125,6 @@ function UI.build(ctx)
         Min = 15,
         Max = 360,
         Rounding = 0,
-    })
-    RageBox:AddToggle("RagebotAutoFire", {
-        Text = "Auto shoot (server predict)",
-        Default = state.config.aim.ragebotAutoFire ~= false,
     })
 
     local MoveBox = Tabs.Movement:AddLeftGroupbox("HUD & speed")
@@ -399,7 +395,6 @@ function UI.build(ctx)
             aim.wallbang = toggleVal("Wallbang", aim.wallbang)
             aim.ragebot = toggleVal("Ragebot", aim.ragebot)
             aim.ragebotFov = optVal("RagebotFov", aim.ragebotFov or 110)
-            aim.ragebotAutoFire = toggleVal("RagebotAutoFire", aim.ragebotAutoFire ~= false)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -484,7 +479,6 @@ function UI.build(ctx)
         "SilentVisibleOnly",
         "NoSpread",
         "Ragebot",
-        "RagebotAutoFire",
         "WalkSpeedBoost",
         "JumpBoost",
         "ForceThirdPerson",

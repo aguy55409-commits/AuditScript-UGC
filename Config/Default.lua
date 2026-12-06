@@ -97,8 +97,6 @@ return {
         wallbang = false,
         ragebot = false,
         ragebotFov = 110,
-        ragebotAutoFire = true,
-        ragebotFireInterval = 0.12,
     },
     report = {
         autoStamp = true,

@@ -165,7 +165,7 @@ local function combatFirePatchOn()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true or cfg.noSpread == true
+    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true or cfg.noSpread == true
 end
 
 function PlaceProfile.patchFirePayload(args)
@@ -187,6 +187,10 @@ function PlaceProfile.patchFirePayload(args)
         local sa = audit.silentAim
         if cfg.silentAim and sa and sa.prepareServerFire then
             payload = sa:prepareServerFire(payload) or payload
+        end
+        local rg = audit.ragebot
+        if cfg.ragebot and not cfg.silentAim and rg and rg.prepareServerFire then
+            payload = rg:prepareServerFire(payload) or payload
         end
         local ns = audit.noSpreadHook
         if cfg.noSpread and ns and ns.straightenFirePayload then
@@ -555,23 +559,24 @@ function PlaceProfile.invokePredictShot()
         fr.zeroWeaponFireTimers(ws)
     end
     local shotTime = workspace:GetServerTimeNow()
-    if type(CWS.wantsShot) == "function" then
-        local ok, result = pcall(CWS.wantsShot, ws, shotTime)
-        if ok and result ~= false then
-            return true
-        end
-    end
     local template = PlaceProfile._lastShotArgs
     local cam = workspace.CurrentCamera
     local aimUtil = PlaceProfile._aimUtil
     local attempts = {}
     local silent = audit and audit.silentAim
-    local _, silentPos = silent and silent.pickTarget and silent:pickTarget() or nil
+    local rage = audit and audit.ragebot
+    local aimPos
+    if silent and silent.pickTarget then
+        _, aimPos = silent:pickTarget()
+    end
+    if not aimPos and rage and rage.pickTarget then
+        _, aimPos = rage:pickTarget()
+    end
     if aimUtil and cam then
         local baseLook = template and template.look
         local look
-        if typeof(silentPos) == "Vector3" and aimUtil.lookAtPosition then
-            look = aimUtil.lookAtPosition(cam, silentPos, baseLook, audit)
+        if typeof(aimPos) == "Vector3" and aimUtil.lookAtPosition then
+            look = aimUtil.lookAtPosition(cam, aimPos, baseLook, audit)
         else
             look = aimUtil.syncLookToCamera(cam, baseLook, audit)
         end

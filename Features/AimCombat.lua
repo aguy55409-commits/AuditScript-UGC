@@ -9,7 +9,6 @@ function AimCombat.new(app)
         _spinYaw = nil,
         _fovAim = nil,
         _fovRage = nil,
-        _lastRageShot = 0,
     }, AimCombat)
 end
 
@@ -121,44 +120,11 @@ function AimCombat:_drawFov()
     self._fovAim.Visible = self._fovAim.Radius > 2
 end
 
-function AimCombat:_rageShotInterval()
-    local cfg = self.app.config.aim
-    return math.clamp((cfg and cfg.ragebotFireInterval) or 0.12, 0.05, 0.5)
-end
-
-function AimCombat:_rageAutoFire()
-    local cfg = self.app.config.aim
-    if cfg and cfg.ragebotAutoFire == false then
-        return
-    end
-    local now = os.clock()
-    if now - (self._lastRageShot or 0) < self:_rageShotInterval() then
-        return
-    end
-    self._lastRageShot = now
-    local pp = self.app.placeProfile
-    if pp and pp.invokePredictShot then
-        pcall(pp.invokePredictShot)
-    end
-end
-
 function AimCombat:_render(dt)
     local cfg = self.app.config.aim
     self:_drawFov()
     local cam = workspace.CurrentCamera
-    if not cam or not cfg then
-        return
-    end
-    if cfg.ragebot then
-        local _, aimPos = self:_pickTarget(cfg.ragebotFov or 110, true)
-        if not aimPos then
-            return
-        end
-        cam.CFrame = CFrame.lookAt(cam.CFrame.Position, aimPos)
-        self:_rageAutoFire()
-        return
-    end
-    if not cfg.aimbot then
+    if not cam or not cfg or not cfg.aimbot or cfg.ragebot then
         return
     end
     local _, aimPos = self:_pickTarget(cfg.aimbotFov or 90, self:_requireVisible())

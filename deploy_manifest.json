@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.23.2",
+  "version": "audit-0.23.3",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -31,6 +31,7 @@
     "Features/RecoilPull.lua",
     "Features/Wallbang.lua",
     "Features/SilentAim.lua",
+    "Features/Ragebot.lua",
     "Features/Movement.lua",
     "Features/Chams.lua",
     "Features/Crosshair.lua",
