@@ -1,8 +1,11 @@
---[[ Patch combat Fire payloads — Remotes.Fire:FireServer and Chrono Sender. ]]
+--[[ Patch combat Fire payloads on Remotes.Fire:FireServer (__namecall + lazy direct hook). ]]
+
+local FirePayloadUtil = nil
 
 local CombatRemotes = {
     _restores = {},
     _listeners = {},
+    _remotesChildConn = nil,
 }
 
 local function auditRequire(moduleScript)
@@ -10,28 +13,51 @@ local function auditRequire(moduleScript)
     return req(moduleScript)
 end
 
-local function isFirePayload(arg)
-    return type(arg) == "table"
-        and type(arg.weaponId) == "string"
-        and typeof(arg.aimDir) == "Vector3"
-        and typeof(arg.origin) == "Vector3"
+local function payloadUtil()
+    if FirePayloadUtil then
+        return FirePayloadUtil
+    end
+    local audit = getgenv().BetaAudit
+    if audit and audit.firePayloadUtil then
+        FirePayloadUtil = audit.firePayloadUtil
+        return FirePayloadUtil
+    end
+    return nil
 end
 
-local function fireRemoteInstance()
+local function isFirePayload(arg)
+    local util = payloadUtil()
+    if util and util.looksLikePayload then
+        return util.looksLikePayload(arg)
+    end
+    return type(arg) == "table"
+        and (type(arg.weaponId) == "string" or type(arg.weaponId) == "number")
+        and typeof(arg.origin) == "Vector3"
+        and typeof(arg.aimDir) == "Vector3"
+end
+
+local function argsNeedFirePatch(args)
+    if type(args) ~= "table" then
+        return false
+    end
+    local util = payloadUtil()
+    if util and util.collectFromArgs then
+        return #util.collectFromArgs(args) > 0
+    end
+    for i = 1, #args do
+        if isFirePayload(args[i]) then
+            return true
+        end
+    end
+    return false
+end
+
+local function findFireRemote()
     local RS = game:GetService("ReplicatedStorage")
     local remotes = RS:FindFirstChild("Remotes")
     local direct = remotes and remotes:FindFirstChild("Fire")
     if direct and direct:IsA("RemoteEvent") then
         return direct
-    end
-    local shared = RS:FindFirstChild("Shared")
-    if shared then
-        local ok, remote = pcall(function()
-            return auditRequire(shared.Net).event("Fire")
-        end)
-        if ok and remote and remote:IsA("RemoteEvent") then
-            return remote
-        end
     end
     return nil
 end
@@ -74,13 +100,23 @@ function CombatRemotes.patchOutgoingArgs(args)
     if not audit or not CombatRemotes.combatPatchEnabled() then
         return
     end
+    local pp = audit.placeProfile
+    if not pp or not pp.patchFirePayload then
+        return
+    end
+    local util = payloadUtil()
+    local payloads = util and util.collectFromArgs and util.collectFromArgs(args) or nil
+    if payloads and #payloads > 0 then
+        for _, payload in ipairs(payloads) do
+            local batch = { payload }
+            pp.patchFirePayload(batch)
+        end
+        return
+    end
     for i = 1, #args do
         if isFirePayload(args[i]) then
             local batch = { args[i] }
-            local pp = audit.placeProfile
-            if pp and pp.patchFirePayload then
-                pp.patchFirePayload(batch)
-            end
+            pp.patchFirePayload(batch)
             args[i] = batch[1]
         end
     end
@@ -117,8 +153,58 @@ local function hookClosure(orig, handler)
     end
 end
 
+local function tryHookFireRemoteDirect()
+    local remote = findFireRemote()
+    local hf = hookfunction or (getgenv and getgenv().hookfunction)
+    if not remote or type(hf) ~= "function" or type(remote.FireServer) ~= "function" then
+        return false
+    end
+    if CombatRemotes._fireRemoteRestore then
+        return true
+    end
+    local oldFs
+    oldFs = hf(remote.FireServer, function(self, ...)
+        local args = { ... }
+        if self == remote or (self and self.Name == "Fire") or argsNeedFirePatch(args) then
+            dispatchFireArgs(args)
+            return oldFs(self, table.unpack(args))
+        end
+        return oldFs(self, ...)
+    end)
+    CombatRemotes._fireRemoteRestore = function()
+        pcall(hf, remote.FireServer, oldFs)
+        CombatRemotes._fireRemoteRestore = nil
+    end
+    table.insert(CombatRemotes._restores, CombatRemotes._fireRemoteRestore)
+    return true
+end
+
+local function ensureFireRemoteWatcher()
+    if CombatRemotes._remotesChildConn then
+        return
+    end
+    local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+    if not remotes then
+        return
+    end
+    CombatRemotes._remotesChildConn = remotes.ChildAdded:Connect(function(child)
+        if child.Name == "Fire" and child:IsA("RemoteEvent") then
+            tryHookFireRemoteDirect()
+        end
+    end)
+    table.insert(CombatRemotes._restores, function()
+        if CombatRemotes._remotesChildConn then
+            pcall(function()
+                CombatRemotes._remotesChildConn:Disconnect()
+            end)
+            CombatRemotes._remotesChildConn = nil
+        end
+    end)
+end
+
 function CombatRemotes.install()
     if #CombatRemotes._restores > 0 then
+        tryHookFireRemoteDirect()
         return true
     end
 
@@ -128,8 +214,8 @@ function CombatRemotes.install()
         local oldNc
         oldNc = hm(game, "__namecall", function(self, ...)
             if CombatRemotes.combatPatchEnabled() and gnm() == "FireServer" and self:IsA("RemoteEvent") then
-                if self.Name == "Fire" or isFirePayload(select(1, ...)) then
-                    local args = { ... }
+                local args = { ... }
+                if self.Name == "Fire" or argsNeedFirePatch(args) then
                     dispatchFireArgs(args)
                     return oldNc(self, table.unpack(args))
                 end
@@ -141,66 +227,8 @@ function CombatRemotes.install()
         end)
     end
 
-    local remote = fireRemoteInstance()
-    local hf = hookfunction or (getgenv and getgenv().hookfunction)
-    if remote and type(hf) == "function" and type(remote.FireServer) == "function" then
-        local oldFs
-        oldFs = hf(remote.FireServer, function(self, ...)
-            local args = { ... }
-            if self == remote or (self and self.Name == "Fire") then
-                dispatchFireArgs(args)
-                return oldFs(self, table.unpack(args))
-            end
-            return oldFs(self, ...)
-        end)
-        table.insert(CombatRemotes._restores, function()
-            pcall(hf, remote.FireServer, oldFs)
-        end)
-    end
-
-    pcall(function()
-        local pkgs = game:GetService("ReplicatedStorage"):FindFirstChild("Packages")
-        local index = pkgs and pkgs:FindFirstChild("_Index")
-        if not index then
-            return
-        end
-        for _, entry in ipairs(index:GetChildren()) do
-            if not string.find(entry.Name, "chrono", 1, true) then
-                continue
-            end
-            local chrono = entry:FindFirstChild("chrono")
-            local client = chrono and chrono:FindFirstChild("Client")
-            local senderMod = client and client:FindFirstChild("Sender")
-            if not senderMod or not senderMod:IsA("ModuleScript") then
-                continue
-            end
-            local Sender = auditRequire(senderMod)
-            if type(Sender) ~= "table" then
-                continue
-            end
-            for name, fn in pairs(Sender) do
-                if type(name) == "string" and type(fn) == "function" then
-                    local ln = string.lower(name)
-                    if ln == "send" or ln == "fire" or ln == "push" or ln == "emit" or ln == "write" then
-                        local _, restore = hookClosure(fn, function(old, ...)
-                            local args = { ... }
-                            for i = 1, #args do
-                                if isFirePayload(args[i]) then
-                                    local batch = { args[i] }
-                                    dispatchFireArgs(batch)
-                                    args[i] = batch[1]
-                                end
-                            end
-                            return old(table.unpack(args))
-                        end)
-                        if restore then
-                            table.insert(CombatRemotes._restores, restore)
-                        end
-                    end
-                end
-            end
-        end
-    end)
+    tryHookFireRemoteDirect()
+    ensureFireRemoteWatcher()
 
     if #CombatRemotes._restores == 0 then
         warn("[Audit] CombatRemotes: no Fire hooks installed (need hookmetamethod or hookfunction)")
@@ -214,6 +242,7 @@ function CombatRemotes.uninstall()
         pcall(CombatRemotes._restores[i])
         CombatRemotes._restores[i] = nil
     end
+    CombatRemotes._fireRemoteRestore = nil
 end
 
 function CombatRemotes.sync()

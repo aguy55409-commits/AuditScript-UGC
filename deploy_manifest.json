@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.21.0",
+  "version": "audit-0.23.2",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -16,6 +16,7 @@
     "Core/FireRateHook.lua",
     "Core/PierceRaycast.lua",
     "Core/CombatRemotes.lua",
+    "Core/FirePayloadUtil.lua",
     "Core/WallbangFire.lua",
     "Core/MaterialPresets.lua",
     "Core/Services.lua",
@@ -30,7 +31,6 @@
     "Features/RecoilPull.lua",
     "Features/Wallbang.lua",
     "Features/SilentAim.lua",
-    "Features/RapidFire.lua",
     "Features/Movement.lua",
     "Features/Chams.lua",
     "Features/Crosshair.lua",

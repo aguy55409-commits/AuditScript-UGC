@@ -114,21 +114,21 @@ function UI.build(ctx)
         Default = state.config.aim.wallbang,
     })
 
-    local RapidBox = Tabs.Aim:AddLeftGroupbox("Rapid fire")
-    RapidBox:AddToggle("RapidFire", {
-        Text = "Rapid fire",
-        Default = state.config.aim.rapidFire,
+    local RageBox = Tabs.Aim:AddLeftGroupbox("Ragebot")
+    RageBox:AddToggle("Ragebot", {
+        Text = "Ragebot (visible targets only)",
+        Default = state.config.aim.ragebot == true,
     })
-    RapidBox:AddSlider("RapidFireRate", {
-        Text = "Shots per second",
-        Default = state.config.aim.rapidFireRate or 22,
-        Min = 6,
-        Max = 45,
+    RageBox:AddSlider("RagebotFov", {
+        Text = "Rage FOV",
+        Default = state.config.aim.ragebotFov or 110,
+        Min = 15,
+        Max = 360,
         Rounding = 0,
     })
-    RapidBox:AddToggle("RapidFireMacro", {
-        Text = "Extra predict while holding fire",
-        Default = state.config.aim.rapidFireMacro ~= false,
+    RageBox:AddToggle("RagebotAutoFire", {
+        Text = "Auto shoot (server predict)",
+        Default = state.config.aim.ragebotAutoFire ~= false,
     })
 
     local MoveBox = Tabs.Movement:AddLeftGroupbox("HUD & speed")
@@ -397,9 +397,9 @@ function UI.build(ctx)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
             aim.noSpread = toggleVal("NoSpread", aim.noSpread)
             aim.wallbang = toggleVal("Wallbang", aim.wallbang)
-            aim.rapidFire = toggleVal("RapidFire", aim.rapidFire)
-            aim.rapidFireRate = optVal("RapidFireRate", aim.rapidFireRate or 22)
-            aim.rapidFireMacro = toggleVal("RapidFireMacro", aim.rapidFireMacro ~= false)
+            aim.ragebot = toggleVal("Ragebot", aim.ragebot)
+            aim.ragebotFov = optVal("RagebotFov", aim.ragebotFov or 110)
+            aim.ragebotAutoFire = toggleVal("RagebotAutoFire", aim.ragebotAutoFire ~= false)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -483,8 +483,8 @@ function UI.build(ctx)
         "SilentAim",
         "SilentVisibleOnly",
         "NoSpread",
-        "RapidFire",
-        "RapidFireMacro",
+        "Ragebot",
+        "RagebotAutoFire",
         "WalkSpeedBoost",
         "JumpBoost",
         "ForceThirdPerson",
@@ -519,7 +519,7 @@ function UI.build(ctx)
             "SpinSpeed",
             "RecoilPullStrength",
             "RecoilPullSpeed",
-            "RapidFireRate",
+            "RagebotFov",
             "WalkSpeed",
             "JumpPower",
             "ThirdPersonDistance",

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-AUDIT_VERSION = "audit-0.21.0"
+AUDIT_VERSION = "audit-0.23.2"
 ROOT_NAME = "AuditScript"
 AUDIT = Path(__file__).resolve().parents[1]
 REL_FILES = [
@@ -22,6 +22,7 @@ REL_FILES = [
     "Core/FireRateHook.lua",
     "Core/PierceRaycast.lua",
     "Core/CombatRemotes.lua",
+    "Core/FirePayloadUtil.lua",
     "Core/WallbangFire.lua",
     "Core/MaterialPresets.lua",
     "Core/Services.lua",
@@ -36,7 +37,6 @@ REL_FILES = [
     "Features/RecoilPull.lua",
     "Features/Wallbang.lua",
     "Features/SilentAim.lua",
-    "Features/RapidFire.lua",
     "Features/Movement.lua",
     "Features/Chams.lua",
     "Features/Crosshair.lua",
@@ -95,7 +95,7 @@ def main() -> None:
     tools = Path(__file__).parent
     out = tools / "args_deploy_audit.json"
     out.write_text(
-        json.dumps({"source": source, "pid": "34288"}, ensure_ascii=False),
+        json.dumps({"source": source, "pid": "22196"}, ensure_ascii=False),
         encoding="utf-8",
     )
     manifest = {

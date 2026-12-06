@@ -95,9 +95,10 @@ return {
         recoilPullStrength = 0.82,
         recoilPullSpeed = 22,
         wallbang = false,
-        rapidFire = false,
-        rapidFireRate = 22,
-        rapidFireMacro = true,
+        ragebot = false,
+        ragebotFov = 110,
+        ragebotAutoFire = true,
+        ragebotFireInterval = 0.12,
     },
     report = {
         autoStamp = true,

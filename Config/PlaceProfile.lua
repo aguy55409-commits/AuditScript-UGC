@@ -179,17 +179,18 @@ function PlaceProfile.patchFirePayload(args)
             continue
         end
         local payload = args[i]
-        local wctx = profile and profile._pendingWallbang
+        local cfg = audit.config.aim
         local wb = audit.wallbang
-        if wctx and wctx.hit and wb and wb.prepareServerFire then
+        if cfg.wallbang and wb and wb.prepareServerFire then
             payload = wb:prepareServerFire(payload) or payload
-        else
-            local sa = audit.silentAim
-            if sa and sa.prepareServerFire then
-                payload = sa:prepareServerFire(payload) or payload
-            elseif audit.config.aim.noSpread and audit.noSpreadHook and audit.noSpreadHook.straightenFirePayload then
-                payload = audit.noSpreadHook.straightenFirePayload(payload) or payload
-            end
+        end
+        local sa = audit.silentAim
+        if cfg.silentAim and sa and sa.prepareServerFire then
+            payload = sa:prepareServerFire(payload) or payload
+        end
+        local ns = audit.noSpreadHook
+        if cfg.noSpread and ns and ns.straightenFirePayload then
+            payload = ns.straightenFirePayload(payload) or payload
         end
         args[i] = payload
     end
