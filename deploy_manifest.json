@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.5.1-nospread",
+  "version": "audit-0.6",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -8,6 +8,7 @@
     "Config/PlaceProfile.lua",
     "Config/NetMap.lua",
     "Core/Services.lua",
+    "Core/SpreadUtil.lua",
     "Core/TeamUtil.lua",
     "Core/Visibility.lua",
     "Core/PlayerRig.lua",
@@ -17,7 +18,6 @@
     "Features/TracerAudit.lua",
     "Features/AimCombat.lua",
     "Features/Viewmodel.lua",
-    "Features/SkinChanger.lua",
     "UI/Linoria.lua",
     "dev/bootstrap.lua"
   ]

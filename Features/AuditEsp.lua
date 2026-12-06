@@ -29,7 +29,7 @@ function AuditEsp:_getPool(userId, boneCount, headDot)
         pool.head.Visible = false
         pool.head.Filled = true
         pool.head.NumSides = 12
-        pool.head.Radius = 5
+        pool.head.Radius = 2
     end
     while #pool.lines < boneCount do
         local ln = Drawing.new("Line")
@@ -108,6 +108,7 @@ function AuditEsp:_drawPlayer(plr, cfg, lp)
     end
 
     if cfg.headDot and pool.head then
+        pool.head.Radius = cfg.headDotRadius or 2
         local head = rig and rig.headPart(char)
         if head then
             local p, on = self:_worldToScreen(head.Position)

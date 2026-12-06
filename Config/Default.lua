@@ -12,6 +12,7 @@ return {
         espEnabled = false,
         skeleton = true,
         headDot = true,
+        headDotRadius = 2,
         box = false,
         maxDistance = 400,
         useTeamColor = true,
@@ -34,10 +35,6 @@ return {
         sharedNetFilter = "fire",
         nameFilter = "",
         maxLogLines = 200,
-    },
-    skinChanger = {
-        enabled = true,
-        targetSkinId = "",
     },
     viewmodel = {
         enabled = false,

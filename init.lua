@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.5.1-nospread"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.6"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -19,17 +19,19 @@ end
 
 local Config = import("Config/Default.lua")
 local PlaceProfile = import("Config/PlaceProfile.lua")
+local SpreadUtil = import("Core/SpreadUtil.lua")
 local Services = import("Core/Services.lua")
 local TeamUtil = import("Core/TeamUtil.lua")
 local Visibility = import("Core/Visibility.lua")
 local PlayerRig = import("Core/PlayerRig.lua")
 local ReportLog = import("Core/ReportLog.lua")
 
+PlaceProfile.setSpreadUtil(SpreadUtil)
+
 local AuditEsp = import("Features/AuditEsp.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local Viewmodel = import("Features/Viewmodel.lua")
-local SkinChanger = import("Features/SkinChanger.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -50,6 +52,7 @@ local state = {
     config = Config,
     services = Services,
     placeProfile = PlaceProfile,
+    spreadUtil = SpreadUtil,
     localPlayer = localPlayer,
     team = TeamUtil.new(Services, PlaceProfile, Config),
     visibility = Visibility,
@@ -59,14 +62,12 @@ local state = {
     tracers = nil,
     aimCombat = nil,
     viewmodel = nil,
-    skinChanger = nil,
 }
 
 state.auditEsp = AuditEsp.new(state)
 state.tracers = TracerAudit.new(state)
 state.aimCombat = AimCombat.new(state)
 state.viewmodel = Viewmodel.new(state)
-state.skinChanger = SkinChanger.new(state)
 
 local function applyFeatures()
     if Config.visual.espEnabled then
@@ -84,11 +85,6 @@ local function applyFeatures()
     else
         state.viewmodel:stop()
     end
-    if Config.skinChanger and Config.skinChanger.enabled then
-        state.skinChanger:start()
-    else
-        state.skinChanger:stop()
-    end
     local a = Config.aim
     if a
         and (a.aimbot or a.silent or a.trigger or a.noSpread or a.spin)
@@ -97,13 +93,15 @@ local function applyFeatures()
     else
         state.aimCombat:stop()
     end
+    if a and a.noSpread and PlaceProfile.ensureWeaponHooks then
+        PlaceProfile.ensureWeaponHooks()
+    end
 end
 
 local function shutdown()
     state.auditEsp:stop()
     state.tracers:stop()
     state.viewmodel:stop()
-    state.skinChanger:stop()
     state.aimCombat:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)

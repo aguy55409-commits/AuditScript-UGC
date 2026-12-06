@@ -32,8 +32,12 @@ local PlaceProfile = {
     _netListeners = {},
     _predictModifiers = {},
     _lastShotArgs = nil,
-    _lastSkinPayload = nil,
+    spreadUtil = nil,
 }
+
+function PlaceProfile.setSpreadUtil(module)
+    PlaceProfile.spreadUtil = module
+end
 
 function PlaceProfile.getTeam(player)
     if not player then
@@ -86,27 +90,23 @@ function PlaceProfile._installNetHooks()
 
     local fireId = idFor("Fire")
     local pscId = idFor("PlayerStateChanged")
-    local skinId = idFor("SkinAction")
-
     local oldEvent = Net.event
     Net.event = function(netId, ...)
         local args = { ... }
         if fireId and netId == fireId then
+            local spread = PlaceProfile.spreadUtil
+            if spread and spread.configOn() and args[1] ~= nil then
+                args[1] = spread.patchFirePayload(args[1])
+            end
             PlaceProfile._lastFireArgs = args
-        end
-        if skinId and netId == skinId and args[1] ~= nil then
-            PlaceProfile._lastSkinPayload = args[1]
         end
         if pscId and netId == pscId then
             noteTeamFromPayload(args[1])
         end
-        if skinId and netId == skinId and PlaceProfile._skinTap then
-            pcall(PlaceProfile._skinTap, args)
-        end
         for _, listener in ipairs(PlaceProfile._netListeners) do
             pcall(listener, netId, table.unpack(args))
         end
-        return oldEvent(netId, ...)
+        return oldEvent(netId, table.unpack(args))
     end
     table.insert(PlaceProfile._disposables, function()
         Net.event = oldEvent
@@ -125,18 +125,6 @@ function PlaceProfile.addNetEventListener(callback)
     return {
         Disconnect = function()
             PlaceProfile._netListeners[idx] = nil
-        end,
-    }
-end
-
-function PlaceProfile.onSkinAction(callback)
-    PlaceProfile._installNetHooks()
-    PlaceProfile._skinTap = callback
-    return {
-        Disconnect = function()
-            if PlaceProfile._skinTap == callback then
-                PlaceProfile._skinTap = nil
-            end
         end,
     }
 end
@@ -182,7 +170,19 @@ function PlaceProfile.ensureWeaponHooks()
     end
     PlaceProfile._predictHooked = true
     local origPredict = ClientWeaponState.predictShot
+    local origApply = ClientWeaponState.applyServerState
+
+    ClientWeaponState.applyServerState = function(weaponState, ...)
+        local result = origApply(weaponState, ...)
+        local spread = PlaceProfile.spreadUtil
+        if spread and spread.configOn() then
+            spread.zeroWeaponState(weaponState)
+        end
+        return result
+    end
+
     ClientWeaponState.predictShot = function(weaponState, shotTime, flag1, look, flag2, ...)
+        local spread = PlaceProfile.spreadUtil
         PlaceProfile._lastWeaponState = weaponState
         PlaceProfile._lastShotArgs = {
             shotTime = shotTime,
@@ -190,6 +190,11 @@ function PlaceProfile.ensureWeaponHooks()
             look = look,
             flag2 = flag2,
         }
+
+        local noSpread = spread and spread.configOn()
+        if noSpread then
+            spread.zeroWeaponState(weaponState)
+        end
 
         local workLook = look
         local silentPoint = nil
@@ -206,21 +211,38 @@ function PlaceProfile.ensureWeaponHooks()
         end
 
         local cam = workspace.CurrentCamera
+        if noSpread and spread then
+            if silentPoint then
+                workLook = spread.zeroLook(workLook)
+            else
+                workLook = spread.alignLookToCamera(workLook, cam)
+            end
+            spread.zeroWeaponState(weaponState)
+        end
+
         local savedCam = cam and cam.CFrame
         if silentPoint and cam then
             cam.CFrame = CFrame.lookAt(cam.CFrame.Position, silentPoint)
         end
 
-        local shotResult = origPredict(weaponState, shotTime, flag1, workLook, flag2, ...)
+        local function fireOnce()
+            return origPredict(weaponState, shotTime, flag1, workLook, flag2, ...)
+        end
+
+        local shotResult
+        if noSpread and spread then
+            shotResult = spread.freezeMovement(fireOnce)
+        else
+            shotResult = fireOnce()
+        end
 
         if savedCam and cam then
             cam.CFrame = savedCam
         end
 
-        local audit = getgenv().BetaAudit
-        if audit and audit.aimCombat and audit.config.aim and audit.config.aim.noSpread then
-            audit.aimCombat:zeroSpreadState(weaponState)
-            audit.aimCombat:zeroSpreadResult(shotResult)
+        if noSpread and spread then
+            spread.zeroWeaponState(weaponState)
+            spread.zeroShotResult(shotResult)
         end
 
         local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
@@ -229,6 +251,7 @@ function PlaceProfile.ensureWeaponHooks()
     end
     table.insert(PlaceProfile._disposables, function()
         ClientWeaponState.predictShot = origPredict
+        ClientWeaponState.applyServerState = origApply
         PlaceProfile._predictHooked = nil
     end)
 end
@@ -243,78 +266,6 @@ function PlaceProfile.onShotFired(callback)
             PlaceProfile._shotCallbacks[idx] = nil
         end,
     }
-end
-
-function PlaceProfile.requestSkinState()
-    PlaceProfile._installNetHooks()
-    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-    local skinState = remotes and remotes:FindFirstChild("SkinState")
-    if skinState and skinState:IsA("RemoteFunction") then
-        pcall(function()
-            skinState:InvokeServer("sync")
-        end)
-        pcall(function()
-            skinState:InvokeServer()
-        end)
-    elseif skinState and skinState:IsA("RemoteEvent") then
-        pcall(function()
-            skinState:FireServer("sync")
-        end)
-    end
-    local netId = idFor("SkinState")
-    if netId then
-        pcall(function()
-            Net.event(netId, { sync = true })
-        end)
-    end
-end
-
-function PlaceProfile.equipSkin(skinId)
-    PlaceProfile._installNetHooks()
-    local skinNet = idFor("SkinAction")
-    if not skinId or skinId == "" then
-        return false
-    end
-    local template = PlaceProfile._lastSkinPayload
-    local payload
-    if type(template) == "table" then
-        if table.clone then
-            payload = table.clone(template)
-        else
-            payload = {}
-            for k, v in pairs(template) do
-                payload[k] = v
-            end
-        end
-    else
-        payload = {}
-    end
-    payload.skinId = skinId
-    payload.SkinId = skinId
-    payload.id = skinId
-    payload.Id = skinId
-    if payload.action == nil and payload.op == nil then
-        payload.action = "equip"
-    end
-
-    local okNet = false
-    if skinNet then
-        okNet = pcall(function()
-            Net.event(skinNet, payload)
-        end)
-    end
-    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-    local skinRemote = remotes and remotes:FindFirstChild("SkinAction")
-    if skinRemote then
-        pcall(function()
-            if skinRemote:IsA("RemoteEvent") then
-                skinRemote:FireServer(payload)
-            elseif skinRemote:IsA("RemoteFunction") then
-                skinRemote:InvokeServer(payload)
-            end
-        end)
-    end
-    return okNet or skinRemote ~= nil
 end
 
 function PlaceProfile.fireWeaponAt(worldPos)
