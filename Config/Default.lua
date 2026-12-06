@@ -23,8 +23,8 @@ return {
     tracers = {
         enabled = false,
         duration = 0.4,
-        length = 450,
-        thickness = 0.15,
+        length = 600,
+        thickness = 0.2,
         lineThickness = 2,
         color = Color3.fromRGB(255, 220, 80),
     },

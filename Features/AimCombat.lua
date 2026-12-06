@@ -424,6 +424,9 @@ function AimCombat:_heartbeat(dt)
         return
     end
     local profile = self.app.placeProfile
+    if profile.getWeaponState then
+        profile.getWeaponState()
+    end
     if profile.fireWeaponAt and profile.fireWeaponAt(aimPos) then
         self._lastTrigger = now
     end

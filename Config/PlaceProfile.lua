@@ -73,10 +73,64 @@ local PlaceProfile = {
     _lastShotDirection = nil,
     _lastWorkLook = nil,
     silentShot = nil,
+    _hookUtil = nil,
 }
+
+function PlaceProfile.setHookUtil(module)
+    PlaceProfile._hookUtil = module
+end
 
 function PlaceProfile.setSilentShot(module)
     PlaceProfile.silentShot = module
+end
+
+function PlaceProfile.gameModules()
+    return gameModules()
+end
+
+function PlaceProfile.getWeaponState()
+    if PlaceProfile._lastWeaponState then
+        return PlaceProfile._lastWeaponState
+    end
+    if not getgc then
+        return nil
+    end
+    for _, v in ipairs(getgc(true)) do
+        if type(v) == "table" and rawget(v, "bloom") ~= nil and rawget(v, "localSeq") ~= nil then
+            PlaceProfile._lastWeaponState = v
+            return v
+        end
+    end
+    return nil
+end
+
+local function hookReplace(owner, key, handler)
+    local hookUtil = PlaceProfile._hookUtil
+    if hookUtil and hookUtil.replace then
+        return hookUtil.replace(owner, key, handler)
+    end
+    local orig = owner[key]
+    if type(orig) ~= "function" then
+        return nil, nil
+    end
+    owner[key] = function(...)
+        return handler(orig, ...)
+    end
+    return orig, function()
+        owner[key] = orig
+    end
+end
+
+local function dispatchShot(origin, direction, extra)
+    if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
+        return
+    end
+    if direction.Magnitude < 1e-4 then
+        return
+    end
+    for _, cb in ipairs(PlaceProfile._shotCallbacks) do
+        pcall(cb, origin, direction, extra)
+    end
 end
 
 function PlaceProfile.getTeam(player)
@@ -135,8 +189,7 @@ function PlaceProfile._installNetHooks()
     local shotFxId = idFor("ShotFx")
     PlaceProfile._shotFxNetId = shotFxId
     local pscId = idFor("PlayerStateChanged")
-    local oldEvent = Net.event
-    Net.event = function(netId, ...)
+    local _, restoreEvent = hookReplace(Net, "event", function(oldEvent, netId, ...)
         local args = { ... }
         if netIdEqual(netId, fireId) then
             local silent = PlaceProfile.silentShot
@@ -176,14 +229,22 @@ function PlaceProfile._installNetHooks()
             pcall(listener, netId, table.unpack(args))
         end
         return oldEvent(netId, table.unpack(args))
-    end
-    table.insert(PlaceProfile._disposables, function()
-        Net.event = oldEvent
     end)
+    if restoreEvent then
+        table.insert(PlaceProfile._disposables, restoreEvent)
+    end
 
-    local oldUnreliable = Net.unreliable
-    Net.unreliable = function(netId, ...)
+    local _, restoreUnreliable = hookReplace(Net, "unreliable", function(oldUnreliable, netId, ...)
+        if netIdEqual(netId, fireId) or netIdEqual(netId, shotFxId) then
+            local fo, fd = PlaceProfile.vectorsFromFireArgs(...)
+            if fo and fd then
+                dispatchShot(fo, fd, select(1, ...))
+            end
+        end
         return oldUnreliable(netId, ...)
+    end)
+    if restoreUnreliable then
+        table.insert(PlaceProfile._disposables, restoreUnreliable)
     end
 end
 
@@ -210,18 +271,6 @@ function PlaceProfile.addNetEventListener(callback)
             PlaceProfile._netListeners[idx] = nil
         end,
     }
-end
-
-local function dispatchShot(origin, direction, extra)
-    if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
-        return
-    end
-    if direction.Magnitude < 1e-4 then
-        return
-    end
-    for _, cb in ipairs(PlaceProfile._shotCallbacks) do
-        pcall(cb, origin, direction, extra)
-    end
 end
 
 function PlaceProfile.vectorsFromShotPayload(payload)
@@ -324,9 +373,16 @@ function PlaceProfile.ensureWeaponHooks()
     end
     PlaceProfile._predictHooked = true
     local ClientWeaponState = gameModules().ClientWeaponState
-    local origPredict = ClientWeaponState.predictShot
 
-    ClientWeaponState.predictShot = function(weaponState, shotTime, flag1, look, flag2, ...)
+    local _, restorePredict = hookReplace(ClientWeaponState, "predictShot", function(
+        origPredict,
+        weaponState,
+        shotTime,
+        flag1,
+        look,
+        flag2,
+        ...
+    )
         local extraArgs = table.pack(...)
         local silent = PlaceProfile.silentShot
         local cam = workspace.CurrentCamera
@@ -384,11 +440,13 @@ function PlaceProfile.ensureWeaponHooks()
         local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
         dispatchShot(origin, direction, extra)
         return shotResult
-    end
-    table.insert(PlaceProfile._disposables, function()
-        ClientWeaponState.predictShot = origPredict
-        PlaceProfile._predictHooked = nil
     end)
+    if restorePredict then
+        table.insert(PlaceProfile._disposables, function()
+            restorePredict()
+            PlaceProfile._predictHooked = nil
+        end)
+    end
 end
 
 function PlaceProfile.onShotFired(callback)
@@ -406,7 +464,7 @@ end
 function PlaceProfile.fireWeaponAt(worldPos)
     PlaceProfile.ensureWeaponHooks()
     local CWS = gameModules().ClientWeaponState
-    local ws = PlaceProfile._lastWeaponState
+    local ws = PlaceProfile.getWeaponState()
     if not ws then
         return false
     end
@@ -416,25 +474,29 @@ function PlaceProfile.fireWeaponAt(worldPos)
     end
     local origin = cam.CFrame.Position
     local template = PlaceProfile._lastShotArgs
-    local shotTime = workspace:GetServerTimeNow()
+    local shotTime = template and template.shotTime or workspace:GetServerTimeNow()
     local flag1 = template and template.flag1 or false
     local flag2 = template and template.flag2 or false
-    local look = template and template.look or {}
+    local silent = PlaceProfile.silentShot
+    local baseLook = template and template.look or {}
+    local look = silent and silent.buildLookAtTarget(baseLook, cam, worldPos, origin) or baseLook
     local AimCombat = nil
     pcall(function()
         AimCombat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
     end)
-    if AimCombat and AimCombat.aimLookTable then
+    if not silent and AimCombat and AimCombat.aimLookTable then
         look = AimCombat.aimLookTable(look, worldPos, origin)
-    else
-        local dir = (worldPos - origin).Unit
-        look = { x = dir.X, y = dir.Y, z = dir.Z }
     end
 
     for _, mod in ipairs(PlaceProfile._predictModifiers) do
         local out = mod(ws, shotTime, flag1, look, flag2)
-        if type(out) == "table" and out.look then
-            look = out.look
+        if type(out) == "table" then
+            if out.look then
+                look = out.look
+            end
+            if out.aimPoint and silent then
+                look = silent.buildLookAtTarget(look, cam, out.aimPoint, origin)
+            end
         end
     end
 

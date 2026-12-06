@@ -19,19 +19,29 @@ function WeaponStyle.new(app)
     }, WeaponStyle)
 end
 
+function WeaponStyle:_gameRequire(modScript)
+    if not modScript then
+        return nil
+    end
+    local req = (getgenv and getgenv().AUDIT_REQUIRE)
+        or require
+        or (getrenv and getrenv().require)
+    if not req then
+        return nil
+    end
+    local ok, wp = pcall(req, modScript)
+    if ok then
+        return wp
+    end
+    return nil
+end
+
 function WeaponStyle:_weaponPresentation()
     local rs = game:GetService("ReplicatedStorage")
     local shared = rs:FindFirstChild("Shared")
     local logic = shared and shared:FindFirstChild("Logic")
     local mod = logic and logic:FindFirstChild("WeaponPresentation")
-    if not mod then
-        return nil
-    end
-    local ok, wp = pcall(require, mod)
-    if ok then
-        return wp
-    end
-    return nil
+    return self:_gameRequire(mod)
 end
 
 function WeaponStyle:_weaponParts()
@@ -169,7 +179,7 @@ function WeaponStyle:_hookPresentation()
     self._wpHooked = true
     local oldUpdate = wp.update
     local selfRef = self
-    wp.update = function(...)
+    local function wrapped(...)
         local ret = oldUpdate(...)
         local live = selfRef.app.config.weapon
         if live and live.enabled then
@@ -177,8 +187,24 @@ function WeaponStyle:_hookPresentation()
         end
         return ret
     end
-    self._wpRestore = function()
-        wp.update = oldUpdate
+    local replacement = wrapped
+    if newcclosure then
+        replacement = newcclosure(wrapped)
+    end
+    if hookfunction then
+        hookfunction(oldUpdate, replacement)
+        wp.update = replacement
+        self._wpRestore = function()
+            pcall(function()
+                hookfunction(replacement, oldUpdate)
+            end)
+            wp.update = oldUpdate
+        end
+    else
+        wp.update = replacement
+        self._wpRestore = function()
+            wp.update = oldUpdate
+        end
     end
 end
 

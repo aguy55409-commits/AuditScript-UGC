@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.11.2-fix",
+  "version": "audit-0.12",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -7,6 +7,7 @@
     "Config/Default.lua",
     "Config/PlaceProfile.lua",
     "Config/NetMap.lua",
+    "Core/HookUtil.lua",
     "Core/Services.lua",
     "Core/SilentShot.lua",
     "Core/TeamUtil.lua",

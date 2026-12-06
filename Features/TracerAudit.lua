@@ -108,8 +108,8 @@ function TracerAudit:drawTracer(origin, direction)
     local length = cfg.length or 450
     local duration = cfg.duration or 0.4
     local color = cfg.color or Color3.fromRGB(255, 220, 80)
-    local width = math.clamp((cfg.thickness or 0.15) * 4, 0.12, 1.2)
-    local thickness = math.clamp(cfg.thickness or 0.15, 0.06, 0.5)
+    local width = math.clamp((cfg.thickness or 0.2) * 6, 0.25, 2)
+    local thickness = math.clamp(cfg.thickness or 0.2, 0.1, 0.65)
     local endPos = origin + dir * length
 
     self:_spawnBeam(origin, endPos, color, duration, width)

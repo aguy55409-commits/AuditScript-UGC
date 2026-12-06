@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.11.2-fix"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.12"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -31,8 +31,11 @@ local function import(path)
 end
 
 local Config = import("Config/Default.lua")
+local HookUtil = import("Core/HookUtil.lua")
 local PlaceProfile = import("Config/PlaceProfile.lua")
 local SilentShot = import("Core/SilentShot.lua")
+
+PlaceProfile.setHookUtil(HookUtil)
 local Services = import("Core/Services.lua")
 local TeamUtil = import("Core/TeamUtil.lua")
 local Visibility = import("Core/Visibility.lua")
@@ -131,13 +134,23 @@ state.ui = UI.build({
     applyFeatures = applyFeatures,
 })
 
+getgenv().BetaAudit = state
+
 pcall(function()
     PlaceProfile.ensureWeaponHooks()
     PlaceProfile._installNetHooks()
 end)
 
 applyFeatures()
-getgenv().BetaAudit = state
 
 report:add("Session", "Audit toolkit loaded " .. tostring(getgenv().AUDIT_VERSION))
-print("[Audit] loaded for", Config.place.gameName, "PlaceId", game.PlaceId)
+print(
+    "[Audit] loaded",
+    Config.place.gameName,
+    "PlaceId",
+    game.PlaceId,
+    "hooks predict=",
+    tostring(PlaceProfile._predictHooked),
+    "net=",
+    tostring(PlaceProfile._netHooked)
+)
