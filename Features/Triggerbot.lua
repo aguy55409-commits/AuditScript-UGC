@@ -163,7 +163,7 @@ function Triggerbot:_tick()
     end
 
     local bt = self.app.backtrack
-    if bt and bt.enabled and type(bt.enabled) == "function" and bt:enabled() and bt:crosshairOnGhost and bt:crosshairOnGhost() then
+    if bt and bt:enabled() and bt:crosshairOnGhost() then
         local throttle = self:_delay()
         local useHold = throttle <= 0
         if useHold then
