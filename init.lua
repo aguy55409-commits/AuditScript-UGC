@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.14.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.14.3"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -136,7 +136,7 @@ local function applyFeatures()
         state.aimCombat:stop()
     end
     local mov = Config.movement
-    if mov and mov.bhop then
+    if mov and (mov.bhop or mov.noLandSlow) then
         state.bhop:start()
     else
         state.bhop:stop()

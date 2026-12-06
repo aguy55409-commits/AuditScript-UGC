@@ -95,6 +95,10 @@ function UI.build(ctx)
         Text = "Auto bhop (hold Space)",
         Default = state.config.movement and state.config.movement.bhop,
     })
+    AimRight:AddToggle("NoLandSlow", {
+        Text = "No landing slowdown",
+        Default = state.config.movement and state.config.movement.noLandSlow,
+    })
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -235,6 +239,7 @@ function UI.build(ctx)
             c.movement = { bhop = false }
         end
         c.movement.bhop = toggleVal("Bhop", c.movement.bhop)
+        c.movement.noLandSlow = toggleVal("NoLandSlow", c.movement.noLandSlow)
         local tr = c.tracers
         tr.enabled = toggleVal("Tracers", tr.enabled)
         tr.duration = (optVal("TracerDuration", (tr.duration or 0.4) * 100) or 40) / 100
@@ -260,6 +265,7 @@ function UI.build(ctx)
         "Rage",
         "RageAutoShoot",
         "Bhop",
+        "NoLandSlow",
         "AuditEsp",
         "SkeletonEsp",
         "HeadDot",

@@ -75,6 +75,7 @@ return {
     },
     movement = {
         bhop = false,
+        noLandSlow = false,
     },
     report = {
         autoStamp = true,
