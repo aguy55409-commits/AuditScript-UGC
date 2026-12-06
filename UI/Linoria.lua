@@ -180,6 +180,21 @@ function UI.build(ctx)
         Max = 500,
         Rounding = 0,
     })
+    TriggerBox:AddSlider("TriggerbotFov", {
+        Text = "Detection FOV",
+        Default = state.config.aim.triggerbotFovDeg or 22,
+        Min = 2,
+        Max = 45,
+        Rounding = 0,
+        Suffix = "°",
+    })
+    TriggerBox:AddSlider("TriggerbotMaxDistance", {
+        Text = "Max distance",
+        Default = state.config.aim.triggerbotMaxDistance or 650,
+        Min = 50,
+        Max = 2500,
+        Rounding = 0,
+    })
     TriggerBox:AddToggle("TriggerbotVisibleOnly", {
         Text = "Visible only",
         Default = state.config.aim.triggerbotVisibleOnly ~= false,
@@ -410,7 +425,9 @@ function UI.build(ctx)
             aim.backtrackAim = toggleVal("BacktrackAim", aim.backtrackAim ~= false)
             aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
             aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 0)
-            aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly ~= false)
+            aim.triggerbotFovDeg = optVal("TriggerbotFov", aim.triggerbotFovDeg or 22)
+            aim.triggerbotMaxDistance = optVal("TriggerbotMaxDistance", aim.triggerbotMaxDistance or 650)
+            aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly == true)
             local act = optVal("TriggerbotActivation", aim.triggerbotActivation or "Always")
             if type(act) == "string" then
                 aim.triggerbotActivation = act
@@ -537,6 +554,8 @@ function UI.build(ctx)
             "SilentAimFov",
             "BacktrackMs",
             "TriggerbotDelay",
+            "TriggerbotFov",
+            "TriggerbotMaxDistance",
             "TriggerbotActivation",
             "WalkSpeed",
             "JumpPower",

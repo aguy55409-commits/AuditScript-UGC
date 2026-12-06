@@ -60,6 +60,10 @@ function TargetSelect.pickBest(app, opts)
     end
     local useCameraRay = opts.useCameraRay == true
     local aimPartName = opts.aimPart or cfg.aimPart or "Head"
+    local maxDistance = opts.maxDistance
+    if type(maxDistance) ~= "number" or maxDistance <= 0 then
+        maxDistance = nil
+    end
 
     local lp = app.localPlayer
     local cam = workspace.CurrentCamera
@@ -67,7 +71,7 @@ function TargetSelect.pickBest(app, opts)
         return nil, nil, nil
     end
 
-    local fovRad = math.rad(math.clamp(fovDeg, 5, 360))
+    local fovRad = math.rad(math.clamp(fovDeg, 1, 360))
     local bestPlr, bestPos, bestPart, bestScore = nil, nil, nil, math.huge
     local look = cam.CFrame.LookVector
     local origin = cam.CFrame.Position
@@ -77,6 +81,12 @@ function TargetSelect.pickBest(app, opts)
             local part = partForName(plr.Character, aimPartName)
             if part then
                 local pos = part.Position
+                if maxDistance then
+                    local dist = (pos - origin).Magnitude
+                    if dist > maxDistance then
+                        continue
+                    end
+                end
                 local dir = (pos - origin).Unit
                 local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
                 if ang <= fovRad then

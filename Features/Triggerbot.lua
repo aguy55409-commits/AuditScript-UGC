@@ -3,7 +3,8 @@ local TargetSelect = nil
 local Triggerbot = {}
 Triggerbot.__index = Triggerbot
 
-local RAY_LEN = 2048
+local DEFAULT_MAX_DIST = 650
+local DEFAULT_FOV = 22
 
 local ACTIVATION_KEYS = {
     Always = true,
@@ -72,7 +73,32 @@ function Triggerbot:_playerFromInstance(inst)
     return self.app.services.Players:GetPlayerFromCharacter(model)
 end
 
-function Triggerbot:_crosshairHit()
+function Triggerbot:_maxDistance()
+    local cfg = self:_cfg()
+    return math.clamp(cfg and cfg.triggerbotMaxDistance or DEFAULT_MAX_DIST, 40, 2500)
+end
+
+function Triggerbot:_fovDeg()
+    local cfg = self:_cfg()
+    return math.clamp(cfg and cfg.triggerbotFovDeg or DEFAULT_FOV, 2, 45)
+end
+
+function Triggerbot:_rayOrigin(cam)
+    cam = cam or workspace.CurrentCamera
+    if not cam then
+        return nil
+    end
+    local util = self.app.viewmodelUtil
+    if util and util.muzzlePosition then
+        local muzzle = util.muzzlePosition(cam)
+        if typeof(muzzle) == "Vector3" then
+            return muzzle
+        end
+    end
+    return cam.CFrame.Position
+end
+
+function Triggerbot:_crosshairRayHit()
     local lp = self.app.localPlayer
     local cam = workspace.CurrentCamera
     if not cam or not lp or not lp.Character then
@@ -83,8 +109,12 @@ function Triggerbot:_crosshairHit()
         return false
     end
 
-    local origin = cam.CFrame.Position
+    local origin = self:_rayOrigin(cam)
+    if typeof(origin) ~= "Vector3" then
+        return false
+    end
     local dir = cam.CFrame.LookVector
+    local maxDist = self:_maxDistance()
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     local ignore = { lp.Character, cam }
@@ -94,8 +124,11 @@ function Triggerbot:_crosshairHit()
     params.FilterDescendantsInstances = ignore
     params.IgnoreWater = true
 
-    local hit = workspace:Raycast(origin, dir * RAY_LEN, params)
+    local hit = workspace:Raycast(origin, dir * maxDist, params)
     if not hit or not hit.Instance then
+        return false
+    end
+    if hit.Distance > maxDist then
         return false
     end
 
@@ -124,6 +157,30 @@ function Triggerbot:_crosshairHit()
     end
 
     return true
+end
+
+function Triggerbot:_fovOnTarget()
+    local ts = TargetSelect or self.app.targetSelect
+    if not ts or not ts.pickBest then
+        return false
+    end
+    local cfg = self:_cfg()
+    local visibleOnly = cfg and cfg.triggerbotVisibleOnly == true
+    local _, pos = ts.pickBest(self.app, {
+        fovDeg = self:_fovDeg(),
+        maxDistance = self:_maxDistance(),
+        visibleOnly = visibleOnly,
+        useCameraRay = visibleOnly,
+        aimPart = cfg and cfg.aimPart,
+    })
+    return typeof(pos) == "Vector3"
+end
+
+function Triggerbot:_onTarget()
+    if self:_crosshairRayHit() then
+        return true
+    end
+    return self:_fovOnTarget()
 end
 
 function Triggerbot:_userHoldingFire()
@@ -187,7 +244,7 @@ function Triggerbot:_tick()
         return
     end
 
-    local onTarget = self:_crosshairHit()
+    local onTarget = self:_onTarget()
     local throttle = self:_delay()
     local useHold = throttle <= 0
 
