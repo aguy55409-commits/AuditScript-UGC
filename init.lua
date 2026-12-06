@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.16.1"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.17.1"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -50,17 +50,22 @@ local ReportLog = import("Core/ReportLog.lua")
 local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
 local AimUtil = import("Core/AimUtil.lua")
 local SpreadUtil = import("Core/SpreadUtil.lua")
+local WeaponStatsHook = import("Core/WeaponStatsHook.lua")
+local MaterialPresets = import("Core/MaterialPresets.lua")
 
 PlaceProfile.setAimUtil(AimUtil)
+SpreadUtil.setWeaponStatsHookModule(WeaponStatsHook)
 
 local AuditEsp = import("Features/AuditEsp.lua")
 local OffScreen = import("Features/OffScreen.lua")
 local NoSpread = import("Features/NoSpread.lua")
+local RecoilPull = import("Features/RecoilPull.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
-local ViewmodelOffset = import("Features/ViewmodelOffset.lua")
 local Chams = import("Features/Chams.lua")
+local Crosshair = import("Features/Crosshair.lua")
+local Fullbright = import("Features/Fullbright.lua")
 local WorldEsp = import("Features/WorldEsp.lua")
 local SpeedHud = import("Features/SpeedHud.lua")
 local UI = import("UI/Linoria.lua")
@@ -95,20 +100,9 @@ local state = {
     viewmodelUtil = ViewmodelUtil,
     spreadUtil = SpreadUtil,
     aimUtil = AimUtil,
+    materialPresets = MaterialPresets,
 }
 
-if not Config.viewmodel then
-    Config.viewmodel = {
-        offsetEnabled = false,
-        offsetX = 0,
-        offsetY = 0,
-        offsetZ = 0,
-        pitch = 0,
-        yaw = 0,
-        roll = 0,
-        scale = 100,
-    }
-end
 if not Config.movement then
     Config.movement = { speedHud = false }
 end
@@ -119,10 +113,12 @@ state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.noSpread = NoSpread.new(state)
+state.recoilPull = RecoilPull.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
-state.viewmodelOffset = ViewmodelOffset.new(state)
+state.crosshair = Crosshair.new(state)
+state.fullbright = Fullbright.new(state)
 
 local function applyFeatures()
     if Config.visual.espEnabled then
@@ -160,13 +156,18 @@ local function applyFeatures()
     else
         state.weaponStyle:stop()
     end
-    if Config.viewmodel and Config.viewmodel.offsetEnabled then
-        state.viewmodelOffset:start()
+    if Config.visual.crosshair then
+        state.crosshair:start()
     else
-        state.viewmodelOffset:stop()
+        state.crosshair:stop()
+    end
+    if Config.visual.fullbright then
+        state.fullbright:start()
+    else
+        state.fullbright:stop()
     end
     local a = Config.aim
-    if a and (a.aimbot or a.spin or a.rage) then
+    if a and (a.aimbot or a.spin or a.drawFov) then
         state.aimCombat:start()
     else
         state.aimCombat:stop()
@@ -175,6 +176,11 @@ local function applyFeatures()
         state.noSpread:start()
     else
         state.noSpread:stop()
+    end
+    if a and a.recoilPull then
+        state.recoilPull:start()
+    else
+        state.recoilPull:stop()
     end
 end
 
@@ -186,9 +192,11 @@ local function shutdown()
     state.speedHud:stop()
     state.tracers:stop()
     state.weaponStyle:stop()
-    state.viewmodelOffset:stop()
+    state.crosshair:stop()
+    state.fullbright:stop()
     state.aimCombat:stop()
     state.noSpread:stop()
+    state.recoilPull:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

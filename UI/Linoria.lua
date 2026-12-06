@@ -62,65 +62,29 @@ function UI.build(ctx)
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
     AimBox:AddToggle("NoSpread", {
-        Text = "No spread (bloom + move inaccuracy)",
+        Text = "No spread (WeaponStats bloom + look)",
         Default = state.config.aim.noSpread,
     })
-
-    local RageBox = Tabs.Aim:AddLeftGroupbox("Ragebot")
-    RageBox:AddToggle("Rage", {
-        Text = "Ragebot",
-        Default = state.config.aim.rage,
+    AimBox:AddToggle("RecoilPull", {
+        Text = "Recoil pull",
+        Default = state.config.aim.recoilPull,
     })
-    RageBox:AddSlider("RageFov", {
-        Text = "Rage FOV",
-        Default = state.config.aim.rageFov or 90,
-        Min = 30,
-        Max = 360,
+    AimBox:AddSlider("RecoilPullStrength", {
+        Text = "Pull strength",
+        Default = (state.config.aim.recoilPullStrength or 0.82) * 100,
+        Min = 20,
+        Max = 100,
         Rounding = 0,
+        Suffix = "%",
     })
-    RageBox:AddToggle("RageAutoShoot", {
-        Text = "Auto shoot",
-        Default = state.config.aim.rageAutoShoot ~= false,
-    })
-    RageBox:AddSlider("RageShootRate", {
-        Text = "Auto shoot rate",
-        Default = (state.config.aim.rageShootRate or 0.09) * 1000,
-        Min = 40,
-        Max = 250,
-        Rounding = 0,
-        Suffix = "ms",
-    })
-    RageBox:AddToggle("RageVisibleOnly", {
-        Text = "Visible targets only",
-        Default = state.config.aim.rageVisibleOnly ~= false,
-    })
-    RageBox:AddToggle("RagePreferClosest", {
-        Text = "Prefer closest target",
-        Default = state.config.aim.ragePreferClosest ~= false,
-    })
-    RageBox:AddSlider("RageCamDistance", {
-        Text = "Third person distance",
-        Default = state.config.aim.rageCamDistance or 14,
+    AimBox:AddSlider("RecoilPullSpeed", {
+        Text = "Pull speed",
+        Default = state.config.aim.recoilPullSpeed or 22,
         Min = 6,
-        Max = 28,
-        Rounding = 1,
-    })
-    RageBox:AddSlider("RageCamHeight", {
-        Text = "Camera height",
-        Default = (state.config.aim.rageCamHeight or 1.25) * 100,
-        Min = 50,
-        Max = 220,
+        Max = 60,
         Rounding = 0,
-        Suffix = "cm",
     })
-    RageBox:AddSlider("RageCamElev", {
-        Text = "Camera elevation",
-        Default = (state.config.aim.rageCamElev or 0.35) * 100,
-        Min = 0,
-        Max = 120,
-        Rounding = 0,
-        Suffix = "cm",
-    })
+
     local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
     AimRight:AddToggle("SpeedHud", {
         Text = "Speed readout",
@@ -171,13 +135,50 @@ function UI.build(ctx)
         Text = "Off-screen indicators",
         Default = state.config.visual.offScreen,
     })
+    local chamMats = (state.materialPresets and state.materialPresets.NAMES)
+        or { "Highlight", "Neon", "Glass", "ForceField" }
     EspBox:AddToggle("Chams", {
-        Text = "Chams / outline",
+        Text = "Chams",
         Default = state.config.visual.chams,
     })
+    EspBox:AddDropdown("ChamMaterial", {
+        Text = "Cham material",
+        Default = state.config.visual.chamMaterial or "Highlight",
+        Values = chamMats,
+    })
+    EspBox:AddSlider("ChamFill", {
+        Text = "Cham fill / opacity",
+        Default = (state.config.visual.chamFill or 0.55) * 100,
+        Min = 0,
+        Max = 95,
+        Rounding = 0,
+        Suffix = "%",
+    })
     EspBox:AddToggle("ChamThroughWalls", {
-        Text = "Chams through walls",
+        Text = "Outline through walls",
         Default = state.config.visual.chamThroughWalls ~= false,
+    })
+    EspBox:AddToggle("Crosshair", {
+        Text = "Custom crosshair",
+        Default = state.config.visual.crosshair,
+    })
+    EspBox:AddSlider("CrosshairSize", {
+        Text = "Crosshair size",
+        Default = state.config.visual.crosshairSize or 6,
+        Min = 2,
+        Max = 24,
+        Rounding = 0,
+    })
+    EspBox:AddSlider("CrosshairGap", {
+        Text = "Crosshair gap",
+        Default = state.config.visual.crosshairGap or 4,
+        Min = 0,
+        Max = 20,
+        Rounding = 0,
+    })
+    EspBox:AddToggle("Fullbright", {
+        Text = "Fullbright",
+        Default = state.config.visual.fullbright,
     })
     EspBox:AddToggle("WorldEsp", {
         Text = "World ESP (bomb/site)",
@@ -215,17 +216,12 @@ function UI.build(ctx)
         Text = "Weapon material / transparency",
         Default = state.config.weapon.enabled,
     })
+    local wpnMats = (state.materialPresets and state.materialPresets.WEAPON_NAMES)
+        or { "Default", "Neon", "Glass", "ForceField", "Metal" }
     WeaponBox:AddDropdown("WeaponMaterial", {
         Text = "Material",
         Default = state.config.weapon.material or "Neon",
-        Values = {
-            "Default",
-            "Neon",
-            "Glass",
-            "ForceField",
-            "SmoothPlastic",
-            "Metal",
-        },
+        Values = wpnMats,
     })
     WeaponBox:AddSlider("WeaponTransparency", {
         Text = "Transparency",
@@ -235,53 +231,6 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = "%",
     })
-    WeaponBox:AddToggle("VmOffset", {
-        Text = "Viewmodel offsets",
-        Default = state.config.viewmodel and state.config.viewmodel.offsetEnabled,
-    })
-    WeaponBox:AddSlider("VmOffX", {
-        Text = "Offset X",
-        Default = (state.config.viewmodel and state.config.viewmodel.offsetX) or 0,
-        Min = -3,
-        Max = 3,
-        Rounding = 2,
-    })
-    WeaponBox:AddSlider("VmOffY", {
-        Text = "Offset Y",
-        Default = (state.config.viewmodel and state.config.viewmodel.offsetY) or 0,
-        Min = -3,
-        Max = 3,
-        Rounding = 2,
-    })
-    WeaponBox:AddSlider("VmOffZ", {
-        Text = "Offset Z",
-        Default = (state.config.viewmodel and state.config.viewmodel.offsetZ) or 0,
-        Min = -3,
-        Max = 3,
-        Rounding = 2,
-    })
-    WeaponBox:AddSlider("VmPitch", {
-        Text = "Pitch",
-        Default = (state.config.viewmodel and state.config.viewmodel.pitch) or 0,
-        Min = -45,
-        Max = 45,
-        Rounding = 0,
-    })
-    WeaponBox:AddSlider("VmYaw", {
-        Text = "Yaw",
-        Default = (state.config.viewmodel and state.config.viewmodel.yaw) or 0,
-        Min = -45,
-        Max = 45,
-        Rounding = 0,
-    })
-    WeaponBox:AddSlider("VmRoll", {
-        Text = "Roll",
-        Default = (state.config.viewmodel and state.config.viewmodel.roll) or 0,
-        Min = -45,
-        Max = 45,
-        Rounding = 0,
-    })
-
     local function toggleVal(name, default)
         local T = rawget(_G, "Toggles") or Toggles
         if T and T[name] then
@@ -310,15 +259,9 @@ function UI.build(ctx)
             aim.spin = toggleVal("Spin", aim.spin)
             aim.spinSpeed = optVal("SpinSpeed", aim.spinSpeed)
             aim.noSpread = toggleVal("NoSpread", aim.noSpread)
-            aim.rage = toggleVal("Rage", aim.rage)
-            aim.rageFov = optVal("RageFov", aim.rageFov)
-            aim.rageAutoShoot = toggleVal("RageAutoShoot", aim.rageAutoShoot)
-            aim.rageShootRate = (optVal("RageShootRate", (aim.rageShootRate or 0.09) * 1000) or 90) / 1000
-            aim.rageVisibleOnly = toggleVal("RageVisibleOnly", aim.rageVisibleOnly ~= false)
-            aim.ragePreferClosest = toggleVal("RagePreferClosest", aim.ragePreferClosest ~= false)
-            aim.rageCamDistance = optVal("RageCamDistance", aim.rageCamDistance or 14)
-            aim.rageCamHeight = (optVal("RageCamHeight", (aim.rageCamHeight or 1.25) * 100) or 125) / 100
-            aim.rageCamElev = (optVal("RageCamElev", (aim.rageCamElev or 0.35) * 100) or 35) / 100
+            aim.recoilPull = toggleVal("RecoilPull", aim.recoilPull)
+            aim.recoilPullStrength = (optVal("RecoilPullStrength", (aim.recoilPullStrength or 0.82) * 100) or 82) / 100
+            aim.recoilPullSpeed = optVal("RecoilPullSpeed", aim.recoilPullSpeed or 22)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -330,7 +273,13 @@ function UI.build(ctx)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
         c.visual.offScreen = toggleVal("OffScreen", c.visual.offScreen)
         c.visual.chams = toggleVal("Chams", c.visual.chams)
+        c.visual.chamMaterial = optVal("ChamMaterial", c.visual.chamMaterial or "Highlight")
+        c.visual.chamFill = (optVal("ChamFill", (c.visual.chamFill or 0.55) * 100) or 55) / 100
         c.visual.chamThroughWalls = toggleVal("ChamThroughWalls", c.visual.chamThroughWalls)
+        c.visual.crosshair = toggleVal("Crosshair", c.visual.crosshair)
+        c.visual.crosshairSize = optVal("CrosshairSize", c.visual.crosshairSize or 6)
+        c.visual.crosshairGap = optVal("CrosshairGap", c.visual.crosshairGap or 4)
+        c.visual.fullbright = toggleVal("Fullbright", c.visual.fullbright)
         c.visual.worldEsp = toggleVal("WorldEsp", c.visual.worldEsp)
         if not c.movement then
             c.movement = { speedHud = false }
@@ -347,17 +296,6 @@ function UI.build(ctx)
             wpn.material = optVal("WeaponMaterial", wpn.material or "Neon")
             wpn.transparency = (optVal("WeaponTransparency", (wpn.transparency or 0) * 100) or 0) / 100
         end
-        local vm = c.viewmodel
-        if vm then
-            vm.offsetEnabled = toggleVal("VmOffset", vm.offsetEnabled)
-            vm.offsetX = optVal("VmOffX", vm.offsetX or 0)
-            vm.offsetY = optVal("VmOffY", vm.offsetY or 0)
-            vm.offsetZ = optVal("VmOffZ", vm.offsetZ or 0)
-            vm.pitch = optVal("VmPitch", vm.pitch or 0)
-            vm.yaw = optVal("VmYaw", vm.yaw or 0)
-            vm.roll = optVal("VmRoll", vm.roll or 0)
-        end
-
         if applyFeatures then
             applyFeatures()
         end
@@ -369,16 +307,14 @@ function UI.build(ctx)
         "DrawFov",
         "Spin",
         "NoSpread",
-        "Rage",
-        "RageAutoShoot",
-        "RageVisibleOnly",
-        "RagePreferClosest",
+        "RecoilPull",
         "SpeedHud",
         "Chams",
         "ChamThroughWalls",
+        "Crosshair",
+        "Fullbright",
         "WorldEsp",
         "MuzzleTracers",
-        "VmOffset",
         "AuditEsp",
         "SkeletonEsp",
         "HeadDot",
@@ -402,18 +338,13 @@ function UI.build(ctx)
             "AimbotSmooth",
             "AimPart",
             "SpinSpeed",
-            "RageFov",
-            "RageShootRate",
-            "RageCamDistance",
-            "RageCamHeight",
-            "RageCamElev",
+            "RecoilPullStrength",
+            "RecoilPullSpeed",
+            "ChamMaterial",
+            "ChamFill",
+            "CrosshairSize",
+            "CrosshairGap",
             "TracerDuration",
-            "VmOffX",
-            "VmOffY",
-            "VmOffZ",
-            "VmPitch",
-            "VmYaw",
-            "VmRoll",
             "TracerLength",
             "WeaponMaterial",
             "WeaponTransparency",

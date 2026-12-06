@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.16.1",
+  "version": "audit-0.17.1",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -11,6 +11,8 @@
     "Core/ViewmodelUtil.lua",
     "Core/AimUtil.lua",
     "Core/SpreadUtil.lua",
+    "Core/WeaponStatsHook.lua",
+    "Core/MaterialPresets.lua",
     "Core/Services.lua",
     "Core/TeamUtil.lua",
     "Core/Visibility.lua",
@@ -22,10 +24,12 @@
     "Features/AimCombat.lua",
     "Features/OffScreen.lua",
     "Features/NoSpread.lua",
+    "Features/RecoilPull.lua",
     "Features/Chams.lua",
+    "Features/Crosshair.lua",
+    "Features/Fullbright.lua",
     "Features/WorldEsp.lua",
     "Features/SpeedHud.lua",
-    "Features/ViewmodelOffset.lua",
     "Features/WeaponStyle.lua",
     "UI/Linoria.lua",
     "dev/bootstrap.lua"

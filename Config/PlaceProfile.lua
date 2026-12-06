@@ -507,6 +507,10 @@ function PlaceProfile.ensureWeaponHooks()
         end
         local shotResult = shotOut
         pcall(function()
+            local SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
+            if SpreadUtil and SpreadUtil.applyPostShot then
+                shotResult = SpreadUtil.applyPostShot(weaponState, shotResult) or shotResult
+            end
             local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
             queueDispatchShot(origin, direction, extra)
         end)
@@ -647,6 +651,13 @@ function PlaceProfile.fireTestShot(origin, direction)
 end
 
 function PlaceProfile.dispose()
+    pcall(function()
+        local audit = getgenv().BetaAudit
+        local spread = audit and audit.spreadUtil
+        if spread and spread.releaseWeaponStatsHooks then
+            spread.releaseWeaponStatsHooks()
+        end
+    end)
     for i = #PlaceProfile._disposables, 1, -1 do
         pcall(PlaceProfile._disposables[i])
     end

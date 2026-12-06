@@ -3,12 +3,6 @@ WeaponStyle.__index = WeaponStyle
 
 local RENDER_STEP = "AuditWeaponStyle"
 
-local MATERIAL_TINT = {
-    Neon = Color3.fromRGB(120, 220, 255),
-    Glass = Color3.fromRGB(200, 235, 255),
-    ForceField = Color3.fromRGB(160, 200, 255),
-    Metal = Color3.fromRGB(190, 195, 205),
-}
 
 function WeaponStyle.new(app)
     return setmetatable({
@@ -149,7 +143,8 @@ function WeaponStyle:_applyUnsafe(cfg)
                 if enumMat then
                     self:_applySurface(part, matName)
                     part.Material = enumMat
-                    local tint = MATERIAL_TINT[matName]
+                    local mp = self.app.materialPresets
+                    local tint = mp and mp.tintFor(matName, part.Color) or part.Color
                     if tint then
                         part.Color = tint
                     end

@@ -1,5 +1,27 @@
 local SpreadUtil = {}
 
+local LOOK_PENALTY = {
+    bloom = true,
+    spread = true,
+    inaccuracy = true,
+    dispersion = true,
+    recoil = true,
+    penalty = true,
+    movement = true,
+    move = true,
+    velocity = true,
+    vel = true,
+    speed = true,
+    airborne = true,
+    jumping = true,
+    falling = true,
+    moving = true,
+    ismoving = true,
+    accuracy = true,
+    stab = true,
+    sway = true,
+}
+
 function SpreadUtil.configOn()
     local audit = getgenv().BetaAudit
     return audit and audit.config and audit.config.aim and audit.config.aim.noSpread == true
@@ -14,57 +36,144 @@ function SpreadUtil.cameraLook(cam)
     return lv.Magnitude > 0.001 and lv.Unit or Vector3.new(0, 0, -1)
 end
 
+function SpreadUtil.zeroWeaponState(weaponState)
+    if type(weaponState) ~= "table" then
+        return
+    end
+    if weaponState.bloom ~= nil then
+        weaponState.bloom = 0
+    end
+    if weaponState.shotInBurst ~= nil then
+        weaponState.shotInBurst = 0
+    end
+    if type(weaponState.stability) == "table" then
+        for k, v in pairs(weaponState.stability) do
+            if type(v) == "number" then
+                weaponState.stability[k] = 0
+            end
+        end
+    elseif type(weaponState.stability) == "number" then
+        weaponState.stability = 0
+    end
+    for k, v in pairs(weaponState) do
+        if type(k) == "string" and LOOK_PENALTY[string.lower(k)] and type(v) == "number" then
+            weaponState[k] = 0
+        end
+    end
+end
+
+function SpreadUtil.flattenLook(look, cam)
+    if type(look) ~= "table" then
+        look = {}
+    elseif table.clone then
+        look = table.clone(look)
+    else
+        local copy = {}
+        for k, v in pairs(look) do
+            copy[k] = v
+        end
+        look = copy
+    end
+    local lv = SpreadUtil.cameraLook(cam)
+    look.x, look.y, look.z = lv.X, lv.Y, lv.Z
+    if look.lookX ~= nil or look.lookY ~= nil or look.lookZ ~= nil then
+        look.lookX, look.lookY, look.lookZ = lv.X, lv.Y, lv.Z
+    end
+    if typeof(look.forward) == "Vector3" then
+        look.forward = lv
+    end
+    if typeof(look.direction) == "Vector3" then
+        look.direction = lv
+    end
+    if typeof(look.dir) == "Vector3" then
+        look.dir = lv
+    end
+    if look.yaw ~= nil then
+        look.yaw = math.atan2(-lv.X, -lv.Z)
+    end
+    if look.pitch ~= nil then
+        look.pitch = math.asin(math.clamp(lv.Y, -1, 1))
+    end
+    for k, v in pairs(look) do
+        if type(k) == "string" then
+            local lk = string.lower(k)
+            if LOOK_PENALTY[lk] then
+                if type(v) == "number" then
+                    look[k] = 0
+                elseif typeof(v) == "Vector3" and (lk == "velocity" or lk == "vel" or lk == "movement") then
+                    look[k] = Vector3.zero
+                elseif type(v) == "boolean" and (lk == "moving" or lk == "ismoving" or lk == "airborne") then
+                    look[k] = false
+                end
+            end
+        end
+    end
+    return look
+end
+
 function SpreadUtil.applyPreShot(weaponState, look)
     if not SpreadUtil.configOn() then
         return look
     end
-    if type(weaponState) == "table" and weaponState.bloom ~= nil then
-        weaponState.bloom = 0
-    end
+    SpreadUtil.zeroWeaponState(weaponState)
     local cam = workspace.CurrentCamera
-    if not cam then
-        return look
+    return SpreadUtil.flattenLook(look, cam)
+end
+
+function SpreadUtil.applyPostShot(weaponState, shotResult)
+    if not SpreadUtil.configOn() then
+        return shotResult
     end
-    local lv = SpreadUtil.cameraLook(cam)
-  if type(look) ~= "table" then
-        return {
-            x = lv.X,
-            y = lv.Y,
-            z = lv.Z,
-            lookX = lv.X,
-            lookY = lv.Y,
-            lookZ = lv.Z,
-        }
-    end
-    local out
-    if table.clone then
-        out = table.clone(look)
-    else
-        out = {}
-        for k, v in pairs(look) do
-            out[k] = v
+    SpreadUtil.zeroWeaponState(weaponState)
+    if type(shotResult) == "table" then
+        for k, v in pairs(shotResult) do
+            if type(k) == "string" and LOOK_PENALTY[string.lower(k)] and type(v) == "number" then
+                shotResult[k] = 0
+            end
+        end
+        if typeof(shotResult.direction) == "Vector3" then
+            shotResult.direction = SpreadUtil.cameraLook()
+        end
+        if typeof(shotResult.dir) == "Vector3" then
+            shotResult.dir = SpreadUtil.cameraLook()
+        end
+        if type(shotResult.after) == "table" then
+            SpreadUtil.zeroWeaponState(shotResult.after)
         end
     end
-    out.x, out.y, out.z = lv.X, lv.Y, lv.Z
-    if out.lookX ~= nil or out.lookY ~= nil or out.lookZ ~= nil then
-        out.lookX, out.lookY, out.lookZ = lv.X, lv.Y, lv.Z
+    return shotResult
+end
+
+function SpreadUtil.ensureWeaponStatsHooks(app)
+    if not SpreadUtil.configOn() then
+        SpreadUtil.releaseWeaponStatsHooks()
+        return
     end
-    if typeof(out.forward) == "Vector3" then
-        out.forward = lv
+    if SpreadUtil._wsHookReady then
+        return
     end
-    if typeof(out.direction) == "Vector3" then
-        out.direction = lv
+    local WeaponStatsHook = SpreadUtil._weaponStatsHookModule
+    if not WeaponStatsHook then
+        return
     end
-    if typeof(out.dir) == "Vector3" then
-        out.dir = lv
+    local hooked = WeaponStatsHook.install({
+        placeProfile = app and app.placeProfile,
+        hookUtil = app and app.hookUtil,
+        spreadUtil = SpreadUtil,
+    })
+    SpreadUtil._wsHookReady = type(hooked) == "table" and #hooked > 0
+end
+
+function SpreadUtil.releaseWeaponStatsHooks()
+    local WeaponStatsHook = SpreadUtil._weaponStatsHookModule
+    if WeaponStatsHook then
+        WeaponStatsHook.release()
     end
-    if out.yaw ~= nil then
-        out.yaw = math.atan2(-lv.X, -lv.Z)
-    end
-    if out.pitch ~= nil then
-        out.pitch = math.asin(math.clamp(lv.Y, -1, 1))
-    end
-    return out
+    SpreadUtil._wsHookReady = false
+end
+
+function SpreadUtil.setWeaponStatsHookModule(mod)
+    SpreadUtil._weaponStatsHookModule = mod
 end
 
 return SpreadUtil
