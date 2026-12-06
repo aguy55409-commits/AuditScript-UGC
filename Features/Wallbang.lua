@@ -144,27 +144,6 @@ function Wallbang:_onPredict(_ws, _t, _f1, look, _f2)
     local ctx = self:computePierceContext()
     self:_setPenetrate(false)
     self:_storePending(ctx)
-    if not ctx or not ctx.hitPos then
-        return
-    end
-    local cam = workspace.CurrentCamera
-    local aimUtil = self.app.aimUtil
-    if not cam or not aimUtil or not aimUtil.patchLookAt then
-        return
-    end
-    if type(look) ~= "table" then
-        look = {}
-    elseif table.clone then
-        look = table.clone(look)
-    else
-        local copy = {}
-        for k, v in pairs(look) do
-            copy[k] = v
-        end
-        look = copy
-    end
-    look = aimUtil.patchLookAt(cam, ctx.hitPos, look, self.app)
-    return { look = look }
 end
 
 function Wallbang:start()

@@ -129,6 +129,7 @@ local function dispatchFireArgs(args)
         profile._lastFireArgs = args
         profile._pendingWallbang = nil
         profile._pendingSilentAim = nil
+        profile._pendingRagebot = nil
     end
     for _, listener in ipairs(CombatRemotes._listeners) do
         pcall(listener, args)

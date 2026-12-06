@@ -448,7 +448,7 @@ function PlaceProfile.ensureWeaponHooks()
         PlaceProfile._lastShotArgs = {
             shotTime = shotTime,
             flag1 = flag1,
-            look = look,
+            weaponConfig = look,
             flag2 = flag2,
         }
 
@@ -458,13 +458,10 @@ function PlaceProfile.ensureWeaponHooks()
             pcall(ns.zeroWeaponBloom, weaponState)
         end
 
-        local workLook = look
+        -- Modifiers refresh Fire payload context only — never replace predictShot args (arg4 is WeaponConfig).
         pcall(function()
             for _, mod in ipairs(PlaceProfile._predictModifiers) do
-                local out = mod(weaponState, shotTime, flag1, workLook, flag2)
-                if type(out) == "table" and out.look ~= nil then
-                    workLook = out.look
-                end
+                mod(weaponState, shotTime, flag1, look, flag2)
             end
         end)
 
@@ -473,7 +470,7 @@ function PlaceProfile.ensureWeaponHooks()
                 weaponState,
                 shotTime,
                 flag1,
-                workLook,
+                look,
                 flag2,
                 table.unpack(extraArgs, 1, extraArgs.n)
             )
