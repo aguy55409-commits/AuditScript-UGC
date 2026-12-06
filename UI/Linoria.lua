@@ -26,6 +26,7 @@ function UI.build(ctx)
 
     local Tabs = {
         Aim = Window:AddTab("Aim"),
+        Movement = Window:AddTab("Movement"),
         Visuals = Window:AddTab("Visuals"),
     }
 
@@ -105,11 +106,56 @@ function UI.build(ctx)
         Default = state.config.aim.rapidFireMacro ~= false,
     })
 
-    local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
-    AimRight:AddToggle("SpeedHud", {
+    local MoveBox = Tabs.Movement:AddLeftGroupbox("HUD & speed")
+    MoveBox:AddToggle("SpeedHud", {
         Text = "Speed readout",
         Default = state.config.movement and state.config.movement.speedHud,
     })
+    MoveBox:AddToggle("WalkSpeedBoost", {
+        Text = "WalkSpeed override",
+        Default = state.config.movement.walkSpeedBoost,
+    })
+    MoveBox:AddSlider("WalkSpeed", {
+        Text = "Walk speed",
+        Default = state.config.movement.walkSpeed or 24,
+        Min = 8,
+        Max = 80,
+        Rounding = 0,
+    })
+    MoveBox:AddToggle("JumpBoost", {
+        Text = "JumpPower override",
+        Default = state.config.movement.jumpBoost,
+    })
+    MoveBox:AddSlider("JumpPower", {
+        Text = "Jump power",
+        Default = state.config.movement.jumpPower or 50,
+        Min = 20,
+        Max = 120,
+        Rounding = 0,
+    })
+
+    local CamBox = Tabs.Movement:AddRightGroupbox("Camera")
+    CamBox:AddToggle("ForceThirdPerson", {
+        Text = "Third person",
+        Default = state.config.camera and state.config.camera.forceThirdPerson,
+    })
+    CamBox:AddSlider("ThirdPersonDistance", {
+        Text = "Camera distance",
+        Default = (state.config.camera and state.config.camera.thirdPersonDistance) or 12,
+        Min = 4,
+        Max = 24,
+        Rounding = 0,
+    })
+    CamBox:AddSlider("ShoulderHeight", {
+        Text = "Shoulder height",
+        Default = ((state.config.camera and state.config.camera.shoulderHeight) or 1.25) * 100,
+        Min = 50,
+        Max = 250,
+        Rounding = 0,
+        Suffix = "%",
+    })
+
+    local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -313,7 +359,17 @@ function UI.build(ctx)
         if not c.movement then
             c.movement = { speedHud = false }
         end
+        if not c.camera then
+            c.camera = { forceThirdPerson = false, thirdPersonDistance = 12 }
+        end
         c.movement.speedHud = toggleVal("SpeedHud", c.movement.speedHud)
+        c.movement.walkSpeedBoost = toggleVal("WalkSpeedBoost", c.movement.walkSpeedBoost)
+        c.movement.walkSpeed = optVal("WalkSpeed", c.movement.walkSpeed or 24)
+        c.movement.jumpBoost = toggleVal("JumpBoost", c.movement.jumpBoost)
+        c.movement.jumpPower = optVal("JumpPower", c.movement.jumpPower or 50)
+        c.camera.forceThirdPerson = toggleVal("ForceThirdPerson", c.camera.forceThirdPerson)
+        c.camera.thirdPersonDistance = optVal("ThirdPersonDistance", c.camera.thirdPersonDistance or 12)
+        c.camera.shoulderHeight = (optVal("ShoulderHeight", (c.camera.shoulderHeight or 1.25) * 100) or 125) / 100
         local wpn = c.weapon
         if wpn then
             wpn.enabled = toggleVal("WeaponStyle", wpn.enabled)
@@ -338,6 +394,9 @@ function UI.build(ctx)
         "Wallbang",
         "RapidFire",
         "RapidFireMacro",
+        "WalkSpeedBoost",
+        "JumpBoost",
+        "ForceThirdPerson",
         "SpeedHud",
         "Chams",
         "ChamThroughWalls",
@@ -370,6 +429,10 @@ function UI.build(ctx)
             "RecoilPullStrength",
             "RecoilPullSpeed",
             "RapidFireRate",
+            "WalkSpeed",
+            "JumpPower",
+            "ThirdPersonDistance",
+            "ShoulderHeight",
             "ChamMaterial",
             "ChamFill",
             "WeaponTransparency",

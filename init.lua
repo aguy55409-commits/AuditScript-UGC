@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.18.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.19.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -50,6 +50,7 @@ local ReportLog = import("Core/ReportLog.lua")
 local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
 local AimUtil = import("Core/AimUtil.lua")
 local FireRateHook = import("Core/FireRateHook.lua")
+local PierceRaycast = import("Core/PierceRaycast.lua")
 local MaterialPresets = import("Core/MaterialPresets.lua")
 
 PlaceProfile.setAimUtil(AimUtil)
@@ -66,6 +67,8 @@ local Crosshair = import("Features/Crosshair.lua")
 local Fullbright = import("Features/Fullbright.lua")
 local WorldEsp = import("Features/WorldEsp.lua")
 local SpeedHud = import("Features/SpeedHud.lua")
+local ThirdPerson = import("Features/ThirdPerson.lua")
+local Movement = import("Features/Movement.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -97,12 +100,16 @@ local state = {
     viewmodelUtil = ViewmodelUtil,
     aimUtil = AimUtil,
     fireRateHook = FireRateHook,
+    pierceRaycast = PierceRaycast,
     hookUtil = HookUtil,
     materialPresets = MaterialPresets,
 }
 
 if not Config.movement then
     Config.movement = { speedHud = false }
+end
+if not Config.camera then
+    Config.camera = { forceThirdPerson = false, thirdPersonDistance = 12 }
 end
 
 state.auditEsp = AuditEsp.new(state)
@@ -115,8 +122,19 @@ state.rapidFire = RapidFire.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
+state.thirdPerson = ThirdPerson.new(state)
+state.movementFeat = Movement.new(state)
 state.crosshair = Crosshair.new(state)
 state.fullbright = Fullbright.new(state)
+
+local function movementActive()
+    local m = Config.movement
+    local c = Config.camera
+    if m and (m.speedHud or m.walkSpeedBoost or m.jumpBoost) then
+        return true
+    end
+    return c and c.forceThirdPerson == true
+end
 
 local function applyFeatures()
     if Config.visual.espEnabled then
@@ -139,10 +157,10 @@ local function applyFeatures()
     else
         state.worldEsp:stop()
     end
-    if Config.movement.speedHud then
-        state.speedHud:start()
+    if movementActive() then
+        state.movementFeat:start()
     else
-        state.speedHud:stop()
+        state.movementFeat:stop()
     end
     if Config.weapon and Config.weapon.enabled then
         state.weaponStyle:start()
@@ -190,7 +208,7 @@ local function shutdown()
     state.offScreen:stop()
     state.chams:stop()
     state.worldEsp:stop()
-    state.speedHud:stop()
+    state.movementFeat:stop()
     state.weaponStyle:stop()
     state.crosshair:stop()
     state.fullbright:stop()

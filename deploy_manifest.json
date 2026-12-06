@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.18.2",
+  "version": "audit-0.19.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -11,6 +11,7 @@
     "Core/ViewmodelUtil.lua",
     "Core/AimUtil.lua",
     "Core/FireRateHook.lua",
+    "Core/PierceRaycast.lua",
     "Core/MaterialPresets.lua",
     "Core/Services.lua",
     "Core/TeamUtil.lua",
@@ -24,6 +25,7 @@
     "Features/RecoilPull.lua",
     "Features/Wallbang.lua",
     "Features/RapidFire.lua",
+    "Features/Movement.lua",
     "Features/Chams.lua",
     "Features/Crosshair.lua",
     "Features/Fullbright.lua",

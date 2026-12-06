@@ -29,52 +29,16 @@ function RapidFire:_fireHook()
     return self.app.fireRateHook
 end
 
-local function hasLookFields(look)
-    if type(look) ~= "table" then
-        return false
-    end
-    for _ in pairs(look) do
-        return true
-    end
-    return false
-end
-
 function RapidFire:_macroShot()
-    local profile = self.app.placeProfile
-    if not profile or profile._inPredictShot then
-        return
-    end
-    local template = profile._lastShotArgs
-    if not template or not hasLookFields(template.look) then
-        return
-    end
     local cfg = self:_cfg()
     if cfg and cfg.rapidFireMacro == false then
         return
     end
-    local CWS = profile.gameModules and profile.gameModules().ClientWeaponState
-    if not CWS or type(CWS.predictShot) ~= "function" then
+    local profile = self.app.placeProfile
+    if not profile or not profile.invokePredictShot then
         return
     end
-    local ws = profile.getWeaponState and profile.getWeaponState()
-    if not ws then
-        return
-    end
-    local hook = self:_fireHook()
-    if hook and hook.zeroWeaponFireTimers then
-        hook.zeroWeaponFireTimers(ws)
-    end
-    local look = template.look
-    if table.clone then
-        look = table.clone(template.look)
-    else
-        look = {}
-        for k, v in pairs(template.look) do
-            look[k] = v
-        end
-    end
-    local shotTime = workspace:GetServerTimeNow()
-    pcall(CWS.predictShot, ws, shotTime, template.flag1, look, template.flag2)
+    profile.invokePredictShot()
 end
 
 function RapidFire:start()

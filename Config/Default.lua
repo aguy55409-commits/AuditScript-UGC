@@ -57,6 +57,16 @@ return {
     },
     movement = {
         speedHud = false,
+        walkSpeedBoost = false,
+        walkSpeed = 24,
+        jumpBoost = false,
+        jumpPower = 50,
+    },
+    camera = {
+        forceThirdPerson = false,
+        thirdPersonDistance = 12,
+        shoulderHeight = 1.25,
+        elevation = 0.35,
     },
     combat = {
         visibleCheck = false,

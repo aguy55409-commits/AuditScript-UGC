@@ -7,7 +7,6 @@ local FireRateHook = {
 
 local SKIP = {
     predictshot = true,
-    wantsshot = true,
     fireat = true,
     getweaponstate = true,
 }
@@ -100,6 +99,9 @@ local function fnLooksFireRate(name)
     if string.find(lk, "cooldown", 1, true) or string.find(lk, "refire", 1, true) then
         return true
     end
+    if lk == "wantsshot" or lk == "triggershot" then
+        return true
+    end
     return false
 end
 
@@ -116,6 +118,16 @@ local function wrapFn(owner, name, orig, hookUtil)
             end
         end
         if lk == "canfire" then
+            return true
+        end
+        if lk == "wantsshot" then
+            local ok, result = pcall(oldFn, ...)
+            if ok and result == false then
+                return true
+            end
+            if ok then
+                return result
+            end
             return true
         end
         local results = table.pack(pcall(oldFn, ...))
@@ -179,6 +191,42 @@ function FireRateHook.install(deps)
     local total = 0
     if type(mods.ClientWeaponState) == "table" then
         total += hookTable(mods.ClientWeaponState, "CWS", hookUtil)
+        for key, value in pairs(mods.ClientWeaponState) do
+            if type(key) == "string" and type(value) == "function" then
+                local lk = string.lower(key)
+                if lk == "applyserverstate" or lk == "syncfromserver" then
+                    local function handler(oldFn, ...)
+                        local results = table.pack(pcall(oldFn, ...))
+                        if rapidOn() and results[1] then
+                            for i = 2, results.n do
+                                if type(results[i]) == "table" then
+                                    zeroFireTimers(results[i])
+                                end
+                            end
+                        end
+                        if not results[1] then
+                            return oldFn(...)
+                        end
+                        return table.unpack(results, 2, results.n)
+                    end
+                    local _, restore
+                    if hookUtil and hookUtil.replace then
+                        _, restore = hookUtil.replace(mods.ClientWeaponState, key, handler)
+                    else
+                        mods.ClientWeaponState[key] = function(...)
+                            return handler(value, ...)
+                        end
+                        restore = function()
+                            mods.ClientWeaponState[key] = value
+                        end
+                    end
+                    if restore then
+                        table.insert(FireRateHook._restores, restore)
+                        total += 1
+                    end
+                end
+            end
+        end
     end
     local shared = mods.Shared
     local logic = shared and shared:FindFirstChild("Logic")

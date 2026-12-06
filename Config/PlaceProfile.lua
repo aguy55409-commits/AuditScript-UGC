@@ -526,6 +526,62 @@ local function hasLookFields(look)
     return false
 end
 
+function PlaceProfile.invokePredictShot()
+    if PlaceProfile._inPredictShot then
+        return false
+    end
+    PlaceProfile.ensureWeaponHooks()
+    local CWS = gameModules().ClientWeaponState
+    if type(CWS.predictShot) ~= "function" then
+        return false
+    end
+    local ws = PlaceProfile.getWeaponState()
+    if not ws then
+        return false
+    end
+    local audit = getgenv().BetaAudit
+    local fr = audit and audit.fireRateHook
+    if fr and fr.zeroWeaponFireTimers then
+        fr.zeroWeaponFireTimers(ws)
+    end
+    local shotTime = workspace:GetServerTimeNow()
+    if type(CWS.wantsShot) == "function" then
+        local ok, result = pcall(CWS.wantsShot, ws, shotTime)
+        if ok and result ~= false then
+            return true
+        end
+    end
+    local template = PlaceProfile._lastShotArgs
+    local cam = workspace.CurrentCamera
+    local aimUtil = PlaceProfile._aimUtil
+    local attempts = {}
+    if aimUtil and cam then
+        local baseLook = template and template.look
+        local look = aimUtil.syncLookToCamera(cam, baseLook, audit)
+        if template then
+            table.insert(attempts, function()
+                return CWS.predictShot(ws, shotTime, template.flag1, look, template.flag2)
+            end)
+        end
+        table.insert(attempts, function()
+            return CWS.predictShot(ws, shotTime, look)
+        end)
+    end
+    table.insert(attempts, function()
+        return CWS.predictShot(ws, shotTime)
+    end)
+    table.insert(attempts, function()
+        return CWS.predictShot(ws)
+    end)
+    for _, attempt in ipairs(attempts) do
+        local ok = pcall(attempt)
+        if ok then
+            return true
+        end
+    end
+    return false
+end
+
 function PlaceProfile.fireAt(worldPos)
     if typeof(worldPos) ~= "Vector3" then
         return false
@@ -542,12 +598,6 @@ function PlaceProfile.fireAt(worldPos)
     local ws = PlaceProfile.getWeaponState()
     if not ws then
         return false
-    end
-    if type(CWS.canFire) == "function" then
-        local canOk, canFire = pcall(CWS.canFire, ws)
-        if canOk and canFire == false then
-            return false
-        end
     end
     local cam = workspace.CurrentCamera
     if not cam then

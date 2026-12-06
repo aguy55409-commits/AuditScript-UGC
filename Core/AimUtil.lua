@@ -46,6 +46,58 @@ function AimUtil.patchLookAt(cam, targetPos, out, audit)
     return out
 end
 
+function AimUtil.syncLookToCamera(cam, look, audit)
+    cam = cam or workspace.CurrentCamera
+    if not cam then
+        return look
+    end
+    local lv = cam.CFrame.LookVector
+    if type(look) ~= "table" then
+        look = {}
+    elseif table.clone then
+        look = table.clone(look)
+    else
+        local copy = {}
+        for k, v in pairs(look) do
+            copy[k] = v
+        end
+        look = copy
+    end
+    look.x, look.y, look.z = lv.X, lv.Y, lv.Z
+    if look.lookX ~= nil or look.lookY ~= nil or look.lookZ ~= nil then
+        look.lookX, look.lookY, look.lookZ = lv.X, lv.Y, lv.Z
+    end
+    if typeof(look.forward) == "Vector3" or look.forward == nil then
+        look.forward = lv
+    end
+    if typeof(look.direction) == "Vector3" or look.direction == nil then
+        look.direction = lv
+    end
+    if typeof(look.dir) == "Vector3" or look.dir == nil then
+        look.dir = lv
+    end
+    if look.yaw ~= nil then
+        look.yaw = math.atan2(-lv.X, -lv.Z)
+    end
+    if look.pitch ~= nil then
+        look.pitch = math.asin(math.clamp(lv.Y, -1, 1))
+    end
+    local from = shotOrigin(cam, audit)
+    if typeof(from) == "Vector3" then
+        if look.origin ~= nil then
+            look.origin = from
+        end
+        if look.muzzle ~= nil then
+            look.muzzle = from
+        end
+    end
+    return look
+end
+
+function AimUtil.freshCameraLook(cam, template, audit)
+    return AimUtil.syncLookToCamera(cam, template, audit)
+end
+
 function AimUtil.lookAtPosition(cam, targetPos, template, audit)
     local out = {}
     if type(template) == "table" then
