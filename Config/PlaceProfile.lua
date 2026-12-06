@@ -50,6 +50,13 @@ local function idFor(name)
     return ensureNetIds()[name]
 end
 
+local function netIdEqual(a, b)
+    if a == nil or b == nil then
+        return false
+    end
+    return tostring(a) == tostring(b)
+end
+
 local PlaceProfile = {
     gameName = "Ugc",
     placeId = 126053292546368,
@@ -125,11 +132,13 @@ function PlaceProfile._installNetHooks()
     local Net = mods.Net
     local fireId = idFor("Fire")
     PlaceProfile._fireNetId = fireId
+    local shotFxId = idFor("ShotFx")
+    PlaceProfile._shotFxNetId = shotFxId
     local pscId = idFor("PlayerStateChanged")
     local oldEvent = Net.event
     Net.event = function(netId, ...)
         local args = { ... }
-        if fireId and netId == fireId then
+        if netIdEqual(netId, fireId) then
             local silent = PlaceProfile.silentShot
             local cam = workspace.CurrentCamera
             local aimPt = PlaceProfile._lastSilentPoint
@@ -149,8 +158,18 @@ function PlaceProfile._installNetHooks()
                 end
             end
             PlaceProfile._lastFireArgs = args
+            local fo, fd = PlaceProfile.vectorsFromFireArgs(table.unpack(args))
+            if fo and fd then
+                dispatchShot(fo, fd, args[1])
+            end
         end
-        if pscId and netId == pscId then
+        if netIdEqual(netId, shotFxId) then
+            local fo, fd = PlaceProfile.vectorsFromFireArgs(table.unpack(args))
+            if fo and fd then
+                dispatchShot(fo, fd, args[1])
+            end
+        end
+        if netIdEqual(netId, pscId) then
             noteTeamFromPayload(args[1])
         end
         for _, listener in ipairs(PlaceProfile._netListeners) do
@@ -173,6 +192,15 @@ function PlaceProfile.fireNetId()
     return PlaceProfile._fireNetId
 end
 
+function PlaceProfile.shotFxNetId()
+    PlaceProfile._installNetHooks()
+    return PlaceProfile._shotFxNetId
+end
+
+function PlaceProfile.netIdEqual(a, b)
+    return netIdEqual(a, b)
+end
+
 function PlaceProfile.addNetEventListener(callback)
     PlaceProfile._installNetHooks()
     table.insert(PlaceProfile._netListeners, callback)
@@ -185,9 +213,62 @@ function PlaceProfile.addNetEventListener(callback)
 end
 
 local function dispatchShot(origin, direction, extra)
+    if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
+        return
+    end
+    if direction.Magnitude < 1e-4 then
+        return
+    end
     for _, cb in ipairs(PlaceProfile._shotCallbacks) do
         pcall(cb, origin, direction, extra)
     end
+end
+
+function PlaceProfile.vectorsFromShotPayload(payload)
+    if type(payload) ~= "table" then
+        return nil, nil
+    end
+    local cam = workspace.CurrentCamera
+    local origin = payload.origin or payload.from or payload.start or payload.muzzle
+    local direction = payload.direction or payload.dir or payload.velocity
+    local endPos = payload.end or payload.hitPos or payload.hit or payload.position
+    if typeof(endPos) == "Vector3" and typeof(origin) == "Vector3" then
+        direction = endPos - origin
+    end
+    if typeof(origin) ~= "Vector3" and cam then
+        origin = cam.CFrame.Position
+    end
+    if typeof(direction) ~= "Vector3" then
+        if type(payload.x) == "number" then
+            direction = Vector3.new(payload.x, payload.y or 0, payload.z or 0)
+        elseif type(payload.lookX) == "number" then
+            direction = Vector3.new(payload.lookX, payload.lookY or 0, payload.lookZ or 0)
+        elseif cam then
+            direction = cam.CFrame.LookVector
+        end
+    end
+    if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" then
+        return origin, direction
+    end
+    return nil, nil
+end
+
+function PlaceProfile.vectorsFromFireArgs(...)
+    local n = select("#", ...)
+    for i = 1, n do
+        local arg = select(i, ...)
+        if type(arg) == "table" then
+            local o, d = PlaceProfile.vectorsFromShotPayload(arg)
+            if o and d then
+                return o, d, arg
+            end
+        end
+    end
+    local cam = workspace.CurrentCamera
+    if cam then
+        return cam.CFrame.Position, cam.CFrame.LookVector, nil
+    end
+    return nil, nil, nil
 end
 
 local function directionFromLook(look)

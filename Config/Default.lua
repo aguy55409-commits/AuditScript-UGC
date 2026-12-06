@@ -24,7 +24,7 @@ return {
         enabled = false,
         duration = 0.4,
         length = 450,
-        thickness = 0.08,
+        thickness = 0.15,
         lineThickness = 2,
         color = Color3.fromRGB(255, 220, 80),
     },
