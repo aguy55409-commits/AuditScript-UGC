@@ -45,28 +45,34 @@ function SpreadUtil.cameraLook(cam)
     return lv.Magnitude > 0.001 and lv.Unit or Vector3.new(0, 0, -1)
 end
 
+local function writeField(t, k, v)
+    pcall(function()
+        t[k] = v
+    end)
+end
+
 function SpreadUtil.zeroWeaponState(weaponState)
     if type(weaponState) ~= "table" then
         return
     end
     if weaponState.bloom ~= nil then
-        weaponState.bloom = 0
+        writeField(weaponState, "bloom", 0)
     end
     if weaponState.shotInBurst ~= nil then
-        weaponState.shotInBurst = 0
+        writeField(weaponState, "shotInBurst", 0)
     end
     if type(weaponState.stability) == "table" then
         for k, v in pairs(weaponState.stability) do
             if type(v) == "number" then
-                weaponState.stability[k] = 0
+                writeField(weaponState.stability, k, 0)
             end
         end
     elseif type(weaponState.stability) == "number" then
-        weaponState.stability = 0
+        writeField(weaponState, "stability", 0)
     end
     for k, v in pairs(weaponState) do
         if type(k) == "string" and LOOK_PENALTY[string.lower(k)] and type(v) == "number" then
-            weaponState[k] = 0
+            writeField(weaponState, k, 0)
         end
     end
 end
@@ -120,31 +126,74 @@ function SpreadUtil.flattenLook(look, cam)
     return look
 end
 
+local function deterministicRandom(a, b)
+    if a == nil and b == nil then
+        return 0.5
+    end
+    if b == nil then
+        return 0
+    end
+    return a
+end
+
+local function noopRandomSeed() end
+
+local function tryPinMathRandom()
+    local g = getgenv and getgenv()
+    local hf = g and rawget(g, "hookfunction")
+    if type(hf) == "function" then
+        local restore
+        local ok = pcall(function()
+            local origRandom = hf(math.random, deterministicRandom)
+            local origSeed = hf(math.randomseed, noopRandomSeed)
+            restore = function()
+                pcall(hf, math.random, origRandom)
+                pcall(hf, math.randomseed, origSeed)
+            end
+        end)
+        if ok and restore then
+            return restore
+        end
+    end
+    local saved = {}
+    local pinOk = pcall(function()
+        saved.random = math.random
+        saved.randomseed = math.randomseed
+        math.random = deterministicRandom
+        math.randomseed = noopRandomSeed
+    end)
+    if not pinOk then
+        return nil
+    end
+    return function()
+        pcall(function()
+            math.random = saved.random
+            math.randomseed = saved.randomseed
+        end)
+    end
+end
+
 function SpreadUtil.shieldedCall(fn, ...)
     if not SpreadUtil.configOn() or type(fn) ~= "function" then
         return fn(...)
     end
     local argc = select("#", ...)
     local args = table.pack(...)
-    local saved = {
-        random = math.random,
-        randomseed = math.randomseed,
-    }
-    math.random = function(a, b)
-        if a == nil and b == nil then
-            return 0.5
-        end
-        if b == nil then
-            return 0
-        end
-        return a
-    end
-    math.randomseed = function() end
-    local ok, r1, r2, r3, r4 = pcall(function()
+    local function invoke()
         return fn(table.unpack(args, 1, argc))
-    end)
-    math.random = saved.random
-    math.randomseed = saved.randomseed
+    end
+    local restore = tryPinMathRandom()
+    if not restore then
+        if not SpreadUtil._randomPinWarned then
+            SpreadUtil._randomPinWarned = true
+            warn(
+                "[Audit] no-spread: math.random is read-only; predict uses bloom/look/Fire hooks only"
+            )
+        end
+        return invoke()
+    end
+    local ok, r1, r2, r3, r4 = pcall(invoke)
+    pcall(restore)
     if not ok then
         error(r1)
     end
@@ -190,20 +239,25 @@ function SpreadUtil.applyPostShot(weaponState, shotResult)
     SpreadUtil.zeroWeaponState(weaponState)
     local lv = SpreadUtil.cameraLook()
     if type(shotResult) == "table" then
-        for k, v in pairs(shotResult) do
+        local out = shotResult
+        if table.isfrozen and table.isfrozen(shotResult) and table.clone then
+            out = table.clone(shotResult)
+        end
+        for k, v in pairs(out) do
             if type(k) == "string" and LOOK_PENALTY[string.lower(k)] and type(v) == "number" then
-                shotResult[k] = 0
+                writeField(out, k, 0)
             end
         end
-        if typeof(shotResult.direction) == "Vector3" then
-            shotResult.direction = lv
+        if typeof(out.direction) == "Vector3" then
+            writeField(out, "direction", lv)
         end
-        if typeof(shotResult.dir) == "Vector3" then
-            shotResult.dir = lv
+        if typeof(out.dir) == "Vector3" then
+            writeField(out, "dir", lv)
         end
-        if type(shotResult.after) == "table" then
-            SpreadUtil.zeroWeaponState(shotResult.after)
+        if type(out.after) == "table" then
+            SpreadUtil.zeroWeaponState(out.after)
         end
+        shotResult = out
     end
     SpreadUtil.zeroWeaponState(weaponState)
     return shotResult
