@@ -68,7 +68,7 @@ function CombatRemotes.combatPatchEnabled()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true
+    return cfg.wallbang == true or cfg.silentAim == true
 end
 
 function CombatRemotes.hookNeeded()
@@ -126,7 +126,6 @@ local function dispatchFireArgs(args)
         profile._lastFireArgs = args
         profile._pendingWallbang = nil
         profile._pendingSilentAim = nil
-        profile._pendingRagebot = nil
     end
     for _, listener in ipairs(CombatRemotes._listeners) do
         pcall(listener, args)

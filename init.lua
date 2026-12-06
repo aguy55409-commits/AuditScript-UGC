@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.24.1"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.24.2"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -67,7 +67,6 @@ local RecoilPull = import("Features/RecoilPull.lua")
 local Wallbang = import("Features/Wallbang.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local SilentAim = import("Features/SilentAim.lua")
-local Ragebot = import("Features/Ragebot.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
 local Chams = import("Features/Chams.lua")
 local Crosshair = import("Features/Crosshair.lua")
@@ -133,7 +132,6 @@ state.offScreen = OffScreen.new(state)
 state.recoilPull = RecoilPull.new(state)
 state.wallbang = Wallbang.new(state)
 state.silentAim = SilentAim.new(state)
-state.ragebot = Ragebot.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
@@ -193,7 +191,7 @@ local function applyFeatures()
         state.fullbright:stop()
     end
     local a = Config.aim
-    if a and (a.aimbot or a.ragebot or a.spin or a.drawFov) then
+    if a and (a.aimbot or a.spin or a.drawFov) then
         state.aimCombat:start()
     else
         state.aimCombat:stop()
@@ -213,12 +211,7 @@ local function applyFeatures()
     else
         state.silentAim:stop()
     end
-    if a and a.ragebot then
-        state.ragebot:start()
-    else
-        state.ragebot:stop()
-    end
-    if a and (a.silentAim or a.wallbang or a.recoilPull or a.ragebot) then
+    if a and (a.silentAim or a.wallbang or a.recoilPull) then
         pcall(PlaceProfile.ensureWeaponHooks)
     end
     if PlaceProfile.syncNetEventHook then
@@ -240,7 +233,6 @@ local function shutdown()
     state.recoilPull:stop()
     state.wallbang:stop()
     state.silentAim:stop()
-    state.ragebot:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

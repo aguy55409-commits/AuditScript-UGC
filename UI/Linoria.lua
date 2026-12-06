@@ -108,19 +108,6 @@ function UI.build(ctx)
         Default = state.config.aim.wallbang,
     })
 
-    local RageBox = Tabs.Aim:AddLeftGroupbox("Ragebot")
-    RageBox:AddToggle("Ragebot", {
-        Text = "Ragebot (silent rotations, visible only)",
-        Default = state.config.aim.ragebot == true,
-    })
-    RageBox:AddSlider("RagebotFov", {
-        Text = "Rage FOV",
-        Default = state.config.aim.ragebotFov or 110,
-        Min = 15,
-        Max = 360,
-        Rounding = 0,
-    })
-
     local MoveBox = Tabs.Movement:AddLeftGroupbox("HUD & speed")
     MoveBox:AddToggle("SpeedHud", {
         Text = "Speed readout",
@@ -386,8 +373,6 @@ function UI.build(ctx)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
             aim.wallbang = toggleVal("Wallbang", aim.wallbang)
-            aim.ragebot = toggleVal("Ragebot", aim.ragebot)
-            aim.ragebotFov = optVal("RagebotFov", aim.ragebotFov or 110)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -470,7 +455,6 @@ function UI.build(ctx)
         "Wallbang",
         "SilentAim",
         "SilentVisibleOnly",
-        "Ragebot",
         "WalkSpeedBoost",
         "JumpBoost",
         "ForceThirdPerson",
@@ -505,7 +489,6 @@ function UI.build(ctx)
             "SpinSpeed",
             "RecoilPullStrength",
             "RecoilPullSpeed",
-            "RagebotFov",
             "WalkSpeed",
             "JumpPower",
             "ThirdPersonDistance",

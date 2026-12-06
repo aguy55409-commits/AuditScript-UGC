@@ -94,8 +94,6 @@ return {
         recoilPullStrength = 0.82,
         recoilPullSpeed = 22,
         wallbang = false,
-        ragebot = false,
-        ragebotFov = 110,
     },
     report = {
         autoStamp = true,

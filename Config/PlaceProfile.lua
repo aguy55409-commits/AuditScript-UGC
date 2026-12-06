@@ -165,7 +165,7 @@ local function combatFirePatchOn()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true
+    return cfg.wallbang == true or cfg.silentAim == true
 end
 
 local function patchOneFirePayload(audit, payload)
@@ -184,10 +184,6 @@ local function patchOneFirePayload(audit, payload)
     local sa = audit.silentAim
     if cfg.silentAim and sa and sa.prepareServerFire then
         sa:prepareServerFire(payload)
-    end
-    local rg = audit.ragebot
-    if cfg.ragebot and not cfg.silentAim and rg and rg.prepareServerFire then
-        rg:prepareServerFire(payload)
     end
 end
 
@@ -554,13 +550,9 @@ function PlaceProfile.invokePredictShot()
     local aimUtil = PlaceProfile._aimUtil
     local attempts = {}
     local silent = audit and audit.silentAim
-    local rage = audit and audit.ragebot
     local aimPos
     if silent and silent.pickTarget then
         _, aimPos = silent:pickTarget()
-    end
-    if not aimPos and rage and rage.pickTarget then
-        _, aimPos = rage:pickTarget()
     end
     if aimUtil and cam then
         local baseLook = template and template.look

@@ -8,7 +8,6 @@ function AimCombat.new(app)
         _tickConn = nil,
         _spinYaw = nil,
         _fovAim = nil,
-        _fovRage = nil,
     }, AimCombat)
 end
 
@@ -67,47 +66,10 @@ function AimCombat:_hideFovDraw()
     end
 end
 
-function AimCombat:_ensureRageFovDraw()
-    if not Drawing or not Drawing.new then
-        return
-    end
-    if not self._fovRage then
-        local c = Drawing.new("Circle")
-        c.Thickness = 1.5
-        c.Filled = false
-        c.NumSides = 64
-        c.Color = Color3.fromRGB(255, 90, 90)
-        c.Visible = false
-        self._fovRage = c
-    end
-end
-
-function AimCombat:_hideRageFovDraw()
-    if self._fovRage then
-        self._fovRage.Visible = false
-    end
-end
-
 function AimCombat:_drawFov()
     local cfg = self.app.config.aim
     local cam = workspace.CurrentCamera
-    if not cfg or not cfg.drawFov or not cam then
-        self:_hideFovDraw()
-        self:_hideRageFovDraw()
-        return
-    end
-    if cfg.ragebot then
-        self:_hideFovDraw()
-        self:_ensureRageFovDraw()
-        if self._fovRage then
-            self._fovRage.Position = cam.ViewportSize * 0.5
-            self._fovRage.Radius = self:fovRadiusPx(cfg.ragebotFov or 110)
-            self._fovRage.Visible = self._fovRage.Radius > 2
-        end
-        return
-    end
-    self:_hideRageFovDraw()
-    if not cfg.aimbot then
+    if not cfg or not cfg.drawFov or not cfg.aimbot or not cam then
         self:_hideFovDraw()
         return
     end
@@ -123,8 +85,11 @@ end
 function AimCombat:_render(dt)
     local cfg = self.app.config.aim
     self:_drawFov()
+    if not cfg or not cfg.aimbot then
+        return
+    end
     local cam = workspace.CurrentCamera
-    if not cam or not cfg or not cfg.aimbot or cfg.ragebot then
+    if not cam then
         return
     end
     local _, aimPos = self:_pickTarget(cfg.aimbotFov or 90, self:_requireVisible())
@@ -164,7 +129,7 @@ function AimCombat:start()
     if not cfg then
         return
     end
-    local needRender = cfg.aimbot or cfg.ragebot or cfg.drawFov
+    local needRender = cfg.aimbot or cfg.drawFov
     if needRender then
         self._renderConn = self.app.services.RunService.RenderStepped:Connect(function(dt)
             self:_render(dt)
@@ -179,7 +144,6 @@ end
 
 function AimCombat:stop()
     self:_hideFovDraw()
-    self:_hideRageFovDraw()
     if self._renderConn then
         self._renderConn:Disconnect()
         self._renderConn = nil
