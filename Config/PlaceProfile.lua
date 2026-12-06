@@ -97,6 +97,11 @@ function PlaceProfile.getWeaponState()
     if not getgc then
         return nil
     end
+    local now = os.clock()
+    if now < (PlaceProfile._nextWeaponGcScan or 0) then
+        return nil
+    end
+    PlaceProfile._nextWeaponGcScan = now + 2.5
     for _, v in ipairs(getgc(true)) do
         if type(v) == "table" and rawget(v, "bloom") ~= nil and rawget(v, "localSeq") ~= nil then
             PlaceProfile._lastWeaponState = v
@@ -160,12 +165,12 @@ local function combatFirePatchOn()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true
+    return cfg.wallbang == true or cfg.silentAim == true or cfg.noSpread == true
 end
 
-local function patchFirePayload(args)
+function PlaceProfile.patchFirePayload(args)
     local audit = getgenv().BetaAudit
-    if not audit then
+    if not audit or not combatFirePatchOn() then
         return
     end
     local profile = audit.placeProfile
@@ -182,97 +187,39 @@ local function patchFirePayload(args)
             local sa = audit.silentAim
             if sa and sa.prepareServerFire then
                 payload = sa:prepareServerFire(payload) or payload
+            elseif audit.config.aim.noSpread and audit.noSpreadHook and audit.noSpreadHook.straightenFirePayload then
+                payload = audit.noSpreadHook.straightenFirePayload(payload) or payload
             end
         end
         args[i] = payload
     end
 end
 
-local function netHookNeeded()
-    if combatFirePatchOn() then
-        return true
+local function syncCombatRemotes()
+    local audit = getgenv().BetaAudit
+    local cr = audit and audit.combatRemotes
+    if cr and cr.sync then
+        cr.sync()
     end
-    for _, listener in ipairs(PlaceProfile._netListeners) do
-        if listener then
-            return true
-        end
-    end
-    return false
 end
 
 function PlaceProfile.releaseNetEventHook()
-    if not PlaceProfile._netHooked then
-        return
+    local audit = getgenv().BetaAudit
+    local cr = audit and audit.combatRemotes
+    if cr and cr.uninstall then
+        cr.uninstall()
     end
-    pcall(function()
-        local net = gameModules().Net
-        local g = getgenv()
-        local o = g.AUDIT_ORIG
-        if type(o) == "table" and type(o.netEvent) == "function" then
-            net.event = o.netEvent
-        end
-    end)
     PlaceProfile._netHooked = nil
-    PlaceProfile._inNetEvent = false
 end
 
 function PlaceProfile.ensureNetEventHook()
-    if PlaceProfile._netHooked then
-        return
-    end
-    if not netHookNeeded() then
-        return
-    end
-    ensureNetIds()
-    local trueNetEvent = captureAuditOrigNetEvent()
-    if type(trueNetEvent) ~= "function" then
-        return
-    end
-    local fireId = PlaceProfile._fireNetId
-    local Net = gameModules().Net
-    local _, restoreEvent = hookReplace(Net, "event", trueNetEvent, function(oldEvent, netId, ...)
-        if PlaceProfile._inNetEvent then
-            return oldEvent(netId, ...)
-        end
-        PlaceProfile._inNetEvent = true
-        local args = { ... }
-        if netIdEqual(netId, fireId) then
-            if combatFirePatchOn() then
-                patchFirePayload(args)
-            end
-            PlaceProfile._lastFireArgs = args
-            PlaceProfile._pendingWallbang = nil
-            PlaceProfile._pendingSilentAim = nil
-        end
-        for _, listener in ipairs(PlaceProfile._netListeners) do
-            pcall(listener, netId, table.unpack(args))
-        end
-        local ok, result = pcall(function()
-            return oldEvent(netId, table.unpack(args))
-        end)
-        PlaceProfile._inNetEvent = false
-        if ok then
-            return result
-        end
-        warn("[Audit] Net.event forward failed:", result)
-        return nil
-    end)
-    if restoreEvent then
-        PlaceProfile._netHooked = true
-        table.insert(PlaceProfile._disposables, function()
-            if PlaceProfile._netHooked then
-                PlaceProfile.releaseNetEventHook()
-            end
-        end)
-    end
+    syncCombatRemotes()
+    local cr = getgenv().BetaAudit and getgenv().BetaAudit.combatRemotes
+    PlaceProfile._netHooked = cr and cr._restores and #cr._restores > 0
 end
 
 function PlaceProfile.syncNetEventHook()
-    if netHookNeeded() then
-        PlaceProfile.ensureNetEventHook()
-    else
-        PlaceProfile.releaseNetEventHook()
-    end
+    syncCombatRemotes()
 end
 
 local function hookReplace(owner, key, trueOrig, handler)
@@ -361,15 +308,16 @@ function PlaceProfile.netIdEqual(a, b)
 end
 
 function PlaceProfile.addNetEventListener(callback)
-    table.insert(PlaceProfile._netListeners, callback)
-    PlaceProfile.syncNetEventHook()
-    local idx = #PlaceProfile._netListeners
-    return {
-        Disconnect = function()
-            PlaceProfile._netListeners[idx] = nil
-            PlaceProfile.syncNetEventHook()
-        end,
-    }
+    local audit = getgenv().BetaAudit
+    local cr = audit and audit.combatRemotes
+    if cr and cr.addFireListener then
+        ensureNetIds()
+        local fireId = PlaceProfile._fireNetId
+        return cr.addFireListener(function(args)
+            pcall(callback, fireId, table.unpack(args))
+        end)
+    end
+    return { Disconnect = function() end }
 end
 
 function PlaceProfile.vectorsFromShotPayload(payload)
@@ -484,15 +432,8 @@ function PlaceProfile.ensureWeaponHooks()
         return
     end
 
-    local _, restorePredict = hookReplace(ClientWeaponState, "predictShot", truePredict, function(
-        origPredict,
-        weaponState,
-        shotTime,
-        flag1,
-        look,
-        flag2,
-        ...
-    )
+    local hookUtil = PlaceProfile._hookUtil
+    local predictHandler = function(origPredict, weaponState, shotTime, flag1, look, flag2, ...)
         if PlaceProfile._inPredictShot then
             return origPredict(weaponState, shotTime, flag1, look, flag2, ...)
         end
@@ -564,7 +505,15 @@ function PlaceProfile.ensureWeaponHooks()
             queueDispatchShot(origin, direction, extra)
         end)
         return shotResult
-    end)
+    end
+
+    local _, restorePredict
+    if hookUtil and hookUtil.hookClosure then
+        _, restorePredict = hookUtil.hookClosure(truePredict, predictHandler)
+    end
+    if not restorePredict then
+        _, restorePredict = hookReplace(ClientWeaponState, "predictShot", truePredict, predictHandler)
+    end
     if restorePredict then
         PlaceProfile._predictHooked = true
         table.insert(PlaceProfile._disposables, function()
@@ -751,7 +700,8 @@ function PlaceProfile.fireTestShot(origin, direction)
     end
 
     local sent = pcall(function()
-        Net.event(fireId, payload)
+        local remote = Net.event("Fire")
+        remote:FireServer(payload)
     end)
     return sent
 end

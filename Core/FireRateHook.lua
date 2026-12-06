@@ -144,14 +144,14 @@ local function wrapFn(owner, name, orig, hookUtil)
         return table.unpack(results, 2, results.n)
     end
     local _, restore
-    if hookUtil and hookUtil.replace then
-        _, restore = hookUtil.replace(owner, name, handler)
-    else
-        owner[name] = function(...)
-            return handler(orig, ...)
-        end
-        restore = function()
-            owner[name] = orig
+    if hookUtil and hookUtil.hookClosure then
+        _, restore = hookUtil.hookClosure(orig, handler)
+    end
+    if not restore and hookUtil and hookUtil.replace then
+        local ok
+        ok, _, restore = pcall(hookUtil.replace, owner, name, handler)
+        if not ok then
+            restore = nil
         end
     end
     return restore
@@ -210,14 +210,14 @@ function FireRateHook.install(deps)
                         return table.unpack(results, 2, results.n)
                     end
                     local _, restore
-                    if hookUtil and hookUtil.replace then
-                        _, restore = hookUtil.replace(mods.ClientWeaponState, key, handler)
-                    else
-                        mods.ClientWeaponState[key] = function(...)
-                            return handler(value, ...)
-                        end
-                        restore = function()
-                            mods.ClientWeaponState[key] = value
+                    if hookUtil and hookUtil.hookClosure then
+                        _, restore = hookUtil.hookClosure(value, handler)
+                    end
+                    if not restore and hookUtil and hookUtil.replace then
+                        local ok
+                        ok, _, restore = pcall(hookUtil.replace, mods.ClientWeaponState, key, handler)
+                        if not ok then
+                            restore = nil
                         end
                     end
                     if restore then

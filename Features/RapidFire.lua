@@ -66,11 +66,6 @@ function RapidFire:start()
         if not self:_enabled() then
             return
         end
-        local ws = profile and profile.getWeaponState and profile.getWeaponState()
-        local frHook = self:_fireHook()
-        if ws and frHook and frHook.zeroWeaponFireTimers then
-            frHook.zeroWeaponFireTimers(ws)
-        end
         if not UIS or not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
             return
         end
@@ -79,6 +74,11 @@ function RapidFire:start()
             return
         end
         self._lastMacroShot = now
+        local ws = profile and profile._lastWeaponState
+        local frHook = self:_fireHook()
+        if ws and frHook and frHook.zeroWeaponFireTimers then
+            frHook.zeroWeaponFireTimers(ws)
+        end
         self:_macroShot()
     end)
 end

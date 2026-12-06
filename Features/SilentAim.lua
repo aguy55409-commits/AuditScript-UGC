@@ -42,11 +42,16 @@ function SilentAim:pickTarget()
         return nil, nil
     end
     local cfg = self:_cfg()
-    return ts.pickBest(self.app, {
+    local cache = self.app.aimTargetCache
+    local opts = {
         fovDeg = cfg.silentAimFov or cfg.aimbotFov or 90,
         visibleOnly = cfg.silentVisibleOnly,
         aimPart = cfg.aimPart,
-    })
+    }
+    if cache and cache.pick then
+        return cache.pick(self.app, opts)
+    end
+    return ts.pickBest(self.app, opts)
 end
 
 function SilentAim:buildFireContext(targetPos)
@@ -91,14 +96,13 @@ function SilentAim:prepareServerFire(payload)
             return payload
         end
     end
-    local ctx = profile and profile._pendingSilentAim
-    if not ctx then
-        local _, pos = self:pickTarget()
-        if pos then
-            ctx = self:buildFireContext(pos)
-            self:storePending(ctx)
-        end
+    local cache = self.app.aimTargetCache
+    if cache and cache.clear then
+        cache.clear()
     end
+    local _, pos = self:pickTarget()
+    local ctx = pos and self:buildFireContext(pos) or nil
+    self:storePending(ctx)
     if not ctx then
         return payload
     end
@@ -113,12 +117,9 @@ function SilentAim:_onPredict(_ws, _t, _f1, look, _f2)
     if not self:_enabled() then
         return
     end
-    local cfg = self:_cfg()
-    if cfg and cfg.wallbang and self.app.wallbang and self.app.wallbang.computePierceContext then
-        local pierce = self.app.wallbang:computePierceContext()
-        if pierce and pierce.hitPos then
-            return
-        end
+    local profile = self.app.placeProfile
+    if profile and profile._pendingWallbang and profile._pendingWallbang.hitPos then
+        return
     end
     local _, targetPos = self:pickTarget()
     self._lastTargetPos = targetPos

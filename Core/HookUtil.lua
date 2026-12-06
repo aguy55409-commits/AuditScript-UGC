@@ -1,6 +1,23 @@
---[[ Module table hooks only — no hookfunction (causes C stack overflow in this game). ]]
+--[[ Table replacement plus hookfunction for frozen module exports. ]]
 
 local HookUtil = {}
+
+function HookUtil.hookClosure(orig, handler)
+    if type(orig) ~= "function" or type(handler) ~= "function" then
+        return nil, nil
+    end
+    local hf = hookfunction or (getgenv and getgenv().hookfunction)
+    if type(hf) ~= "function" then
+        return nil, nil
+    end
+    local old
+    old = hf(orig, function(...)
+        return handler(old, ...)
+    end)
+    return orig, function()
+        pcall(hf, orig, old)
+    end
+end
 
 function HookUtil.replace(owner, key, handler)
     if owner == nil or key == nil or type(handler) ~= "function" then
@@ -15,10 +32,17 @@ function HookUtil.replace(owner, key, handler)
         return handler(orig, ...)
     end
 
-    owner[key] = replacement
+    local ok = pcall(function()
+        owner[key] = replacement
+    end)
+    if not ok then
+        return nil, nil
+    end
 
     local function restore()
-        owner[key] = orig
+        pcall(function()
+            owner[key] = orig
+        end)
     end
 
     return orig, restore

@@ -43,9 +43,9 @@ function WallbangFire.apply(payload, ctx)
     if typeof(hitPos) ~= "Vector3" and hit and typeof(hit.Position) == "Vector3" then
         hitPos = hit.Position
     end
-    local origin = ctx.origin
-    if typeof(origin) ~= "Vector3" and typeof(payload.origin) == "Vector3" then
-        origin = payload.origin
+    local origin = typeof(payload.origin) == "Vector3" and payload.origin or ctx.origin
+    if typeof(origin) ~= "Vector3" then
+        origin = ctx.origin
     end
     local aimDir = unitDir(origin, hitPos) or ctx.direction
     if typeof(origin) ~= "Vector3" or typeof(aimDir) ~= "Vector3" then

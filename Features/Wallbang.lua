@@ -142,6 +142,7 @@ function Wallbang:_onPredict(_ws, _t, _f1, look, _f2)
     end
     self:_setPenetrate(true)
     local ctx = self:computePierceContext()
+    self:_setPenetrate(false)
     self:_storePending(ctx)
     if not ctx or not ctx.hitPos then
         return
@@ -171,14 +172,7 @@ function Wallbang:start()
     if not self:_enabled() then
         return
     end
-    local pierce = self:_pierceModule()
-    if pierce and pierce.install then
-        local ok = pierce.install()
-        if not ok and not Wallbang._installWarned then
-            Wallbang._installWarned = true
-            warn("[Audit] Wallbang: client Raycast hook failed; server Fire patch still active")
-        end
-    end
+    -- Pierce uses direct workspace raycasts in castPierce; no global __namecall hook (lag).
     local profile = self.app.placeProfile
     if profile and profile.ensureWeaponHooks then
         profile.ensureWeaponHooks()
@@ -196,6 +190,10 @@ end
 
 function Wallbang:stop()
     self:_setPenetrate(false)
+    local pierce = self:_pierceModule()
+    if pierce and pierce.release then
+        pierce.release()
+    end
     local profile = self.app.placeProfile
     if profile then
         profile._pendingWallbang = nil

@@ -40,6 +40,18 @@ function AimUtil.patchLookAt(cam, targetPos, out, audit)
     if out.pitch ~= nil then
         out.pitch = math.asin(math.clamp(dir.Y, -1, 1))
     end
+    if out.pitchDeg ~= nil then
+        out.pitchDeg = math.deg(math.asin(math.clamp(dir.Y, -1, 1)))
+    end
+    if out.yawDeg ~= nil then
+        out.yawDeg = math.deg(math.atan2(-dir.X, -dir.Z))
+    end
+    if out.aimDir ~= nil and typeof(out.aimDir) == "Vector3" then
+        out.aimDir = dir
+    end
+    if type(out.look) == "vector" or typeof(out.look) == "Vector3" then
+        out.look = dir
+    end
     if out.x == nil and out.lookX == nil then
         out.x, out.y, out.z = dir.X, dir.Y, dir.Z
     end

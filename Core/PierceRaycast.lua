@@ -7,23 +7,14 @@ local PierceRaycast = {
     _origRaycast = nil,
 }
 
-local MAX_PIERCE = 20
+local MAX_PIERCE = 8
 
 function PierceRaycast.setActive(on)
     PierceRaycast._active = on == true
 end
 
 function PierceRaycast.isActive()
-    if PierceRaycast._active or PierceRaycast._depth > 0 then
-        return true
-    end
-    local audit = getgenv().BetaAudit
-    local cfg = audit and audit.config and audit.config.aim
-    if not cfg or not cfg.wallbang then
-        return false
-    end
-    local pp = audit.placeProfile
-    return pp and pp._inPredictShot == true
+    return PierceRaycast._active == true or PierceRaycast._depth > 0
 end
 
 local function humanoidFromHit(hit)

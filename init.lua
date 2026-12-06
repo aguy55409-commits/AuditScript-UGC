@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.20.0"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.21.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -51,6 +51,8 @@ local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
 local AimUtil = import("Core/AimUtil.lua")
 local FireRateHook = import("Core/FireRateHook.lua")
 local PierceRaycast = import("Core/PierceRaycast.lua")
+local CombatRemotes = import("Core/CombatRemotes.lua")
+local AimTargetCache = import("Core/AimTargetCache.lua")
 local WallbangFire = import("Core/WallbangFire.lua")
 local TargetSelect = import("Core/TargetSelect.lua")
 local NoSpreadHook = import("Core/NoSpreadHook.lua")
@@ -110,6 +112,8 @@ local state = {
     hookUtil = HookUtil,
     targetSelect = TargetSelect,
     noSpreadHook = NoSpreadHook,
+    combatRemotes = CombatRemotes,
+    aimTargetCache = AimTargetCache,
     materialPresets = MaterialPresets,
 }
 
@@ -129,7 +133,6 @@ state.wallbang = Wallbang.new(state)
 state.silentAim = SilentAim.new(state)
 state.rapidFire = RapidFire.new(state)
 
-pcall(NoSpreadHook.install)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
@@ -209,17 +212,23 @@ local function applyFeatures()
     else
         state.silentAim:stop()
     end
-    if a and a.noSpread then
-        pcall(NoSpreadHook.install)
-    end
     if a and a.rapidFire then
         state.rapidFire:start()
     else
         state.rapidFire:stop()
     end
+    if a and (a.silentAim or a.wallbang or a.rapidFire or a.recoilPull) then
+        pcall(PlaceProfile.ensureWeaponHooks)
+    end
+    if a and a.noSpread and not NoSpreadHook._installed then
+        pcall(NoSpreadHook.install)
+    elseif a and not a.noSpread and NoSpreadHook._installed then
+        pcall(NoSpreadHook.uninstall)
+    end
     if PlaceProfile.syncNetEventHook then
         pcall(PlaceProfile.syncNetEventHook)
     end
+    pcall(CombatRemotes.sync)
 end
 
 local function shutdown()
@@ -261,5 +270,5 @@ print(
     game.PlaceId,
     "hooks predict=",
     tostring(PlaceProfile._predictHooked),
-    "(lazy; Net.event only for net tap)"
+    "(lazy; Fire RemoteEvent hook when silent/wallbang on)"
 )

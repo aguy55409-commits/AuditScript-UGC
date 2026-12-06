@@ -1,21 +1,9 @@
---[[ Zero weapon spread via Shared.Logic.Spread table hooks (no math.random). ]]
+--[[ No spread without hookfunction on Spread/ShotDirection (those run every frame and lag). ]]
 
 local NoSpreadHook = {
     _installed = false,
-    _restores = {},
+    _predictConn = nil,
 }
-
-local function spreadModule()
-    local RS = game:GetService("ReplicatedStorage")
-    local shared = RS:FindFirstChild("Shared")
-    local logic = shared and shared:FindFirstChild("Logic")
-    local mod = logic and logic:FindFirstChild("Spread")
-    if not mod then
-        return nil
-    end
-    local req = (getgenv and getgenv().AUDIT_REQUIRE) or require
-    return req(mod)
-end
 
 local function noSpreadOn()
     local audit = getgenv().BetaAudit
@@ -23,21 +11,22 @@ local function noSpreadOn()
     return cfg and cfg.noSpread == true
 end
 
-local function hookReplace(owner, key, handler)
-    local hookUtil = getgenv().BetaAudit and getgenv().BetaAudit.hookUtil
-    if hookUtil and hookUtil.replace then
-        return hookUtil.replace(owner, key, handler)
+local function shotOrigin(payload, audit)
+    local cam = workspace.CurrentCamera
+    if typeof(payload.origin) == "Vector3" then
+        return payload.origin
     end
-    local orig = owner[key]
-    if type(orig) ~= "function" then
-        return nil, nil
+    if not cam then
+        return nil
     end
-    owner[key] = function(...)
-        return handler(orig, ...)
+    local util = audit and audit.viewmodelUtil
+    if util and util.muzzlePosition then
+        local muzzle = util.muzzlePosition(cam)
+        if typeof(muzzle) == "Vector3" then
+            return muzzle
+        end
     end
-    return orig, function()
-        owner[key] = orig
-    end
+    return cam.CFrame.Position
 end
 
 function NoSpreadHook.zeroWeaponBloom(weaponState)
@@ -50,54 +39,63 @@ function NoSpreadHook.zeroWeaponBloom(weaponState)
     end)
 end
 
+function NoSpreadHook.straightenFirePayload(payload)
+    if type(payload) ~= "table" or not noSpreadOn() then
+        return payload
+    end
+    local audit = getgenv().BetaAudit
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return payload
+    end
+    local origin = shotOrigin(payload, audit)
+  if typeof(origin) ~= "Vector3" then
+        return payload
+    end
+    local look = cam.CFrame.LookVector
+    if look.Magnitude < 1e-4 then
+        return payload
+    end
+    local patcher = audit and audit.wallbangFire
+    if patcher and patcher.apply then
+        return patcher.apply(payload, {
+            origin = origin,
+            direction = look.Unit,
+            hitPos = origin + look * 800,
+            hit = { Position = origin + look * 800, Normal = -look },
+        })
+    end
+    if typeof(payload.aimDir) == "Vector3" then
+        payload.aimDir = look.Unit
+    end
+    return payload
+end
+
 function NoSpreadHook.install()
     if NoSpreadHook._installed then
         return true
     end
-    local Spread = spreadModule()
-    if not Spread then
+    local audit = getgenv().BetaAudit
+    local pp = audit and audit.placeProfile
+    if not pp or not pp.addPredictModifier then
         return false
     end
-
-    local pairsToHook = {
-        shotBloom = function(orig, stats, bloom, shotInBurst)
-            if noSpreadOn() then
-                return 0, 0
-            end
-            return orig(stats, bloom, shotInBurst)
-        end,
-        bloomAt = function(orig, stats, bloom, dt)
-            if noSpreadOn() then
-                return 0
-            end
-            return orig(stats, bloom, dt)
-        end,
-        totalError = function(orig, stats, band, aiming, bloom)
-            if noSpreadOn() then
-                return 0, 0
-            end
-            return orig(stats, band, aiming, bloom)
-        end,
-    }
-
-    for key, handler in pairs(pairsToHook) do
-        if type(Spread[key]) == "function" then
-            local _, restore = hookReplace(Spread, key, handler)
-            if restore then
-                table.insert(NoSpreadHook._restores, restore)
-            end
+    NoSpreadHook._predictConn = pp.addPredictModifier(function(ws)
+        if noSpreadOn() then
+            NoSpreadHook.zeroWeaponBloom(ws)
         end
-    end
-
-    NoSpreadHook._installed = #NoSpreadHook._restores > 0
+    end)
+    NoSpreadHook._installed = NoSpreadHook._predictConn ~= nil
     return NoSpreadHook._installed
 end
 
 function NoSpreadHook.uninstall()
-    for _, restore in ipairs(NoSpreadHook._restores) do
-        pcall(restore)
+    if NoSpreadHook._predictConn then
+        pcall(function()
+            NoSpreadHook._predictConn:Disconnect()
+        end)
+        NoSpreadHook._predictConn = nil
     end
-    table.clear(NoSpreadHook._restores)
     NoSpreadHook._installed = false
 end
 
