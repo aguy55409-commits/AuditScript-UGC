@@ -154,22 +154,7 @@ local function captureAuditOrigNetEvent()
     return g.AUDIT_ORIG.netEvent
 end
 
-local function wallbangNeedsFirePatch()
-    local audit = getgenv().BetaAudit
-    local cfg = audit and audit.config and audit.config.aim
-    return cfg and cfg.wallbang == true
-end
-
-local function rapidFireNeedsNetHook()
-    local audit = getgenv().BetaAudit
-    local cfg = audit and audit.config and audit.config.aim
-    return cfg and cfg.rapidFire == true
-end
-
 local function netHookNeeded()
-    if wallbangNeedsFirePatch() or rapidFireNeedsNetHook() then
-        return true
-    end
     for _, listener in ipairs(PlaceProfile._netListeners) do
         if listener then
             return true
@@ -217,18 +202,6 @@ function PlaceProfile.ensureNetEventHook()
         if netIdEqual(netId, fireId) then
             PlaceProfile._lastFireArgs = args
         end
-        pcall(function()
-            if not netIdEqual(netId, fireId) then
-                return
-            end
-            local audit = getgenv().BetaAudit
-            local wallbang = audit and audit.wallbang
-            for i = 1, #args do
-                if type(args[i]) == "table" and wallbang and wallbang.patchFirePayload then
-                    wallbang:patchFirePayload(args[i])
-                end
-            end
-        end)
         for _, listener in ipairs(PlaceProfile._netListeners) do
             pcall(listener, netId, table.unpack(args))
         end
@@ -421,15 +394,12 @@ end
 local function shotVectorsFromState(_weaponState, shotResult)
     local cam = workspace.CurrentCamera
     local audit = getgenv().BetaAudit
-    local tr = audit and audit.config and audit.config.tracers
     local origin = cam and cam.CFrame.Position or Vector3.zero
-    if tr == nil or tr.muzzleAligned ~= false then
-        local util = audit and audit.viewmodelUtil
-        if util and util.muzzlePosition and cam then
-            local muzzle = util.muzzlePosition(cam)
-            if typeof(muzzle) == "Vector3" then
-                origin = muzzle
-            end
+    local util = audit and audit.viewmodelUtil
+    if util and util.muzzlePosition and cam then
+        local muzzle = util.muzzlePosition(cam)
+        if typeof(muzzle) == "Vector3" then
+            origin = muzzle
         end
     end
     local direction = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
@@ -542,7 +512,7 @@ function PlaceProfile.ensureWeaponHooks()
             PlaceProfile._predictHooked = nil
         end)
     else
-        warn("[Audit] predictShot hook failed — tracers will not run")
+        warn("[Audit] predictShot hook failed — shot callbacks disabled")
     end
 end
 

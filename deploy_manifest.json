@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.18.1",
+  "version": "audit-0.18.2",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -19,7 +19,6 @@
     "Core/ReportLog.lua",
     "Features/ThirdPerson.lua",
     "Features/AuditEsp.lua",
-    "Features/TracerAudit.lua",
     "Features/AimCombat.lua",
     "Features/OffScreen.lua",
     "Features/RecoilPull.lua",

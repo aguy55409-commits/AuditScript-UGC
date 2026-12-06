@@ -59,9 +59,6 @@ function AimCombat:_requireVisible()
     if not cfg then
         return false
     end
-    if cfg.wallbang and not cfg.aimVisibleOnly then
-        return false
-    end
     return cfg.aimVisibleOnly == true
 end
 

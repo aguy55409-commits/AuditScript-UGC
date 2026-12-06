@@ -84,23 +84,8 @@ function UI.build(ctx)
 
     local WallbangBox = Tabs.Aim:AddLeftGroupbox("Wallbang")
     WallbangBox:AddToggle("Wallbang", {
-        Text = "Wallbang",
+        Text = "Shoot through walls (client ray)",
         Default = state.config.aim.wallbang,
-    })
-    WallbangBox:AddSlider("WallbangFov", {
-        Text = "Wallbang FOV",
-        Default = state.config.aim.wallbangFov or 90,
-        Min = 20,
-        Max = 360,
-        Rounding = 0,
-    })
-    WallbangBox:AddToggle("WallbangOnly", {
-        Text = "Hidden targets only",
-        Default = state.config.aim.wallbangOnly,
-    })
-    WallbangBox:AddToggle("WallbangPenetrate", {
-        Text = "Penetrate raycast (client)",
-        Default = state.config.aim.wallbangPenetrate ~= false,
     })
 
     local RapidBox = Tabs.Aim:AddLeftGroupbox("Rapid fire")
@@ -195,32 +180,6 @@ function UI.build(ctx)
     EspBox:AddToggle("WorldEsp", {
         Text = "World ESP (bomb/site)",
         Default = state.config.visual.worldEsp,
-    })
-
-    local WorldBox = Tabs.Visuals:AddRightGroupbox("World")
-    WorldBox:AddToggle("Tracers", {
-        Text = "Bullet tracers",
-        Default = state.config.tracers.enabled,
-    })
-    WorldBox:AddToggle("MuzzleTracers", {
-        Text = "Muzzle-aligned tracers",
-        Default = state.config.tracers.muzzleAligned ~= false,
-    })
-    WorldBox:AddSlider("TracerDuration", {
-        Text = "Tracer life",
-        Default = (state.config.tracers.duration or 0.4) * 100,
-        Min = 10,
-        Max = 120,
-        Rounding = 0,
-        Suffix = "cs",
-    })
-    WorldBox:AddSlider("TracerLength", {
-        Text = "Tracer length",
-        Default = state.config.tracers.length or 450,
-        Min = 80,
-        Max = 900,
-        Rounding = 0,
-        Suffix = "st",
     })
 
     local matList = (state.materialPresets and state.materialPresets.ALL)
@@ -329,9 +288,6 @@ function UI.build(ctx)
             aim.recoilPullStrength = (optVal("RecoilPullStrength", (aim.recoilPullStrength or 0.82) * 100) or 82) / 100
             aim.recoilPullSpeed = optVal("RecoilPullSpeed", aim.recoilPullSpeed or 22)
             aim.wallbang = toggleVal("Wallbang", aim.wallbang)
-            aim.wallbangFov = optVal("WallbangFov", aim.wallbangFov or 90)
-            aim.wallbangOnly = toggleVal("WallbangOnly", aim.wallbangOnly)
-            aim.wallbangPenetrate = toggleVal("WallbangPenetrate", aim.wallbangPenetrate ~= false)
             aim.rapidFire = toggleVal("RapidFire", aim.rapidFire)
             aim.rapidFireRate = optVal("RapidFireRate", aim.rapidFireRate or 22)
             aim.rapidFireMacro = toggleVal("RapidFireMacro", aim.rapidFireMacro ~= false)
@@ -358,11 +314,6 @@ function UI.build(ctx)
             c.movement = { speedHud = false }
         end
         c.movement.speedHud = toggleVal("SpeedHud", c.movement.speedHud)
-        local tr = c.tracers
-        tr.enabled = toggleVal("Tracers", tr.enabled)
-        tr.muzzleAligned = toggleVal("MuzzleTracers", tr.muzzleAligned ~= false)
-        tr.duration = (optVal("TracerDuration", (tr.duration or 0.4) * 100) or 40) / 100
-        tr.length = optVal("TracerLength", tr.length or 450)
         local wpn = c.weapon
         if wpn then
             wpn.enabled = toggleVal("WeaponStyle", wpn.enabled)
@@ -385,8 +336,6 @@ function UI.build(ctx)
         "Spin",
         "RecoilPull",
         "Wallbang",
-        "WallbangOnly",
-        "WallbangPenetrate",
         "RapidFire",
         "RapidFireMacro",
         "SpeedHud",
@@ -396,13 +345,11 @@ function UI.build(ctx)
         "Crosshair",
         "Fullbright",
         "WorldEsp",
-        "MuzzleTracers",
         "AuditEsp",
         "SkeletonEsp",
         "HeadDot",
         "TeamCheckVis",
         "OffScreen",
-        "Tracers",
         "WeaponStyle",
     }
     local T = rawget(_G, "Toggles") or Toggles
@@ -422,7 +369,6 @@ function UI.build(ctx)
             "SpinSpeed",
             "RecoilPullStrength",
             "RecoilPullSpeed",
-            "WallbangFov",
             "RapidFireRate",
             "ChamMaterial",
             "ChamFill",
@@ -432,8 +378,6 @@ function UI.build(ctx)
             "WeaponColorB",
             "CrosshairSize",
             "CrosshairGap",
-            "TracerDuration",
-            "TracerLength",
             "WeaponMaterial",
         }) do
             if O[name] then

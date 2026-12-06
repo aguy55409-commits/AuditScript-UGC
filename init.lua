@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.18.1"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.18.2"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -59,7 +59,6 @@ local OffScreen = import("Features/OffScreen.lua")
 local RecoilPull = import("Features/RecoilPull.lua")
 local Wallbang = import("Features/Wallbang.lua")
 local RapidFire = import("Features/RapidFire.lua")
-local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
 local Chams = import("Features/Chams.lua")
@@ -93,7 +92,6 @@ local state = {
     playerRig = PlayerRig,
     report = report,
     auditEsp = nil,
-    tracers = nil,
     aimCombat = nil,
     weaponStyle = nil,
     viewmodelUtil = ViewmodelUtil,
@@ -108,7 +106,6 @@ if not Config.movement then
 end
 
 state.auditEsp = AuditEsp.new(state)
-state.tracers = TracerAudit.new(state)
 state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
@@ -146,11 +143,6 @@ local function applyFeatures()
         state.speedHud:start()
     else
         state.speedHud:stop()
-    end
-    if Config.tracers.enabled then
-        state.tracers:start()
-    else
-        state.tracers:stop()
     end
     if Config.weapon and Config.weapon.enabled then
         state.weaponStyle:start()
@@ -199,7 +191,6 @@ local function shutdown()
     state.chams:stop()
     state.worldEsp:stop()
     state.speedHud:stop()
-    state.tracers:stop()
     state.weaponStyle:stop()
     state.crosshair:stop()
     state.fullbright:stop()
