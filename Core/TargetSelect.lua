@@ -30,11 +30,14 @@ function TargetSelect.isLiving(character)
     return true
 end
 
-function TargetSelect.canSee(app, lp, targetChar, aimPart, visibleOnly)
+function TargetSelect.canSee(app, lp, targetChar, aimPart, visibleOnly, useCameraRay)
     if not visibleOnly then
         return true
     end
     local vis = app.visibility
+    if useCameraRay and vis and vis.canSeePartFromCamera and aimPart then
+        return vis.canSeePartFromCamera(lp.Character, targetChar, aimPart)
+    end
     if vis and vis.canSeeCharacterPart and aimPart then
         return vis.canSeeCharacterPart(lp.Character, targetChar, aimPart)
     end
@@ -55,6 +58,7 @@ function TargetSelect.pickBest(app, opts)
     if visibleOnly == nil then
         visibleOnly = cfg.silentVisibleOnly == true or cfg.aimVisibleOnly == true
     end
+    local useCameraRay = opts.useCameraRay == true
     local aimPartName = opts.aimPart or cfg.aimPart or "Head"
 
     local lp = app.localPlayer
@@ -76,7 +80,7 @@ function TargetSelect.pickBest(app, opts)
                 local dir = (pos - origin).Unit
                 local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
                 if ang <= fovRad then
-                    if TargetSelect.canSee(app, lp, plr.Character, part, visibleOnly) then
+                    if TargetSelect.canSee(app, lp, plr.Character, part, visibleOnly, useCameraRay) then
                         if ang < bestScore then
                             bestScore = ang
                             bestPlr = plr

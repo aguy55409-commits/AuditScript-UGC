@@ -168,31 +168,44 @@ local function combatFirePatchOn()
     return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true
 end
 
-function PlaceProfile.patchFirePayload(args)
-    local audit = getgenv().BetaAudit
-    if not audit or not combatFirePatchOn() then
+local function patchOneFirePayload(audit, payload)
+    if type(payload) ~= "table" then
         return
     end
-    local profile = audit.placeProfile
+    local util = audit.firePayloadUtil
+    if util and util.looksLikePayload and not util.looksLikePayload(payload) then
+        return
+    end
+    local cfg = audit.config.aim
+    local wb = audit.wallbang
+    if cfg.wallbang and wb and wb.prepareServerFire then
+        wb:prepareServerFire(payload)
+    end
+    local sa = audit.silentAim
+    if cfg.silentAim and sa and sa.prepareServerFire then
+        sa:prepareServerFire(payload)
+    end
+    local rg = audit.ragebot
+    if cfg.ragebot and not cfg.silentAim and rg and rg.prepareServerFire then
+        rg:prepareServerFire(payload)
+    end
+end
+
+function PlaceProfile.patchFirePayload(args)
+    local audit = getgenv().BetaAudit
+    if not audit or not combatFirePatchOn() or type(args) ~= "table" then
+        return
+    end
+    local util = audit.firePayloadUtil
+    local payloads = util and util.collectFromArgs and util.collectFromArgs(args) or nil
+    if payloads and #payloads > 0 then
+        for _, payload in ipairs(payloads) do
+            patchOneFirePayload(audit, payload)
+        end
+        return
+    end
     for i = 1, #args do
-        if type(args[i]) ~= "table" then
-            continue
-        end
-        local payload = args[i]
-        local cfg = audit.config.aim
-        local wb = audit.wallbang
-        if cfg.wallbang and wb and wb.prepareServerFire then
-            payload = wb:prepareServerFire(payload) or payload
-        end
-        local sa = audit.silentAim
-        if cfg.silentAim and sa and sa.prepareServerFire then
-            payload = sa:prepareServerFire(payload) or payload
-        end
-        local rg = audit.ragebot
-        if cfg.ragebot and not cfg.silentAim and rg and rg.prepareServerFire then
-            payload = rg:prepareServerFire(payload) or payload
-        end
-        args[i] = payload
+        patchOneFirePayload(audit, args[i])
     end
 end
 

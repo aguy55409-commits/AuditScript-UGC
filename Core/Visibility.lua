@@ -34,6 +34,22 @@ function Visibility.rayVisible(origin, targetPos, ignoreList)
     return (hit.Position - origin).Magnitude >= dist - 1.25
 end
 
+function Visibility.canSeePartFromCamera(_localChar, targetChar, targetPart)
+    local cam = workspace.CurrentCamera
+    if not cam or not targetChar or not targetPart then
+        return false
+    end
+    local ignore = { targetChar, cam }
+    for _, child in ipairs(cam:GetChildren()) do
+        ignore[#ignore + 1] = child
+    end
+    local lp = game.Players.LocalPlayer
+    if lp and lp.Character then
+        ignore[#ignore + 1] = lp.Character
+    end
+    return Visibility.rayVisible(cam.CFrame.Position, targetPart.Position, ignore)
+end
+
 function Visibility.canSeeCharacterPart(localChar, targetChar, targetPart)
     if not localChar or not targetChar or not targetPart then
         return false

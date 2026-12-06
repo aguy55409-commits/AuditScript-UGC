@@ -46,6 +46,7 @@ function Ragebot:pickTarget()
     return ts.pickBest(self.app, {
         fovDeg = cfg.ragebotFov or 110,
         visibleOnly = true,
+        useCameraRay = true,
         aimPart = cfg.aimPart,
     })
 end
@@ -85,14 +86,15 @@ function Ragebot:prepareServerFire(payload)
         return payload
     end
     local _, pos = self:pickTarget()
-    local ctx = pos and self:buildFireContext(pos) or nil
-    self:storePending(ctx)
-    if not ctx then
+    if not pos then
+        self:storePending(nil)
         return payload
     end
-    local patcher = self.app.wallbangFire
-    if patcher and patcher.apply then
-        return patcher.apply(payload, ctx)
+    self:storePending(self:buildFireContext(pos))
+    local patch = self.app.fireAimPatch
+    if patch and patch.applyToPayload then
+        local fallback = self:_shotOrigin()
+        patch.applyToPayload(payload, pos, fallback)
     end
     return payload
 end

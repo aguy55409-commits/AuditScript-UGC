@@ -106,9 +106,16 @@ function SilentAim:prepareServerFire(payload)
     if not ctx then
         return payload
     end
-    local patcher = self.app.wallbangFire
-    if patcher and patcher.apply then
-        return patcher.apply(payload, ctx)
+    if cfg and cfg.wallbang then
+        local patcher = self.app.wallbangFire
+        if patcher and patcher.apply then
+            return patcher.apply(payload, ctx)
+        end
+    else
+        local patch = self.app.fireAimPatch
+        if patch and patch.applyToPayload then
+            patch.applyToPayload(payload, pos, ctx.origin)
+        end
     end
     return payload
 end

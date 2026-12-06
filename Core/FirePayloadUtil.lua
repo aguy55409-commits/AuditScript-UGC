@@ -4,6 +4,10 @@ local FirePayloadUtil = {}
 
 local MAX_DEPTH = 4
 
+local function isVec3(v)
+    return typeof(v) == "Vector3" or typeof(v) == "vector"
+end
+
 function FirePayloadUtil.looksLikePayload(t)
     if type(t) ~= "table" then
         return false
@@ -12,14 +16,14 @@ function FirePayloadUtil.looksLikePayload(t)
     if type(wid) ~= "string" and type(wid) ~= "number" then
         return false
     end
-    if typeof(t.origin) ~= "Vector3" then
+    if not isVec3(t.origin) then
         return false
     end
-    if typeof(t.aimDir) == "Vector3" then
+    if isVec3(t.aimDir) then
         return true
     end
     local d = t.direction or t.dir
-    return typeof(d) == "Vector3"
+    return isVec3(d)
 end
 
 function FirePayloadUtil.collectFromValue(value, out, depth, seen)

@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.24.0"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.24.1"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -53,6 +53,7 @@ local FireRateHook = import("Core/FireRateHook.lua")
 local PierceRaycast = import("Core/PierceRaycast.lua")
 local CombatRemotes = import("Core/CombatRemotes.lua")
 local FirePayloadUtil = import("Core/FirePayloadUtil.lua")
+local FireAimPatch = import("Core/FireAimPatch.lua")
 local AimTargetCache = import("Core/AimTargetCache.lua")
 local WallbangFire = import("Core/WallbangFire.lua")
 local TargetSelect = import("Core/TargetSelect.lua")
@@ -113,6 +114,7 @@ local state = {
     targetSelect = TargetSelect,
     combatRemotes = CombatRemotes,
     firePayloadUtil = FirePayloadUtil,
+    fireAimPatch = FireAimPatch,
     aimTargetCache = AimTargetCache,
     materialPresets = MaterialPresets,
 }

@@ -151,6 +151,95 @@ local function hookClosure(orig, handler)
     end
 end
 
+local function installNetEventFireWrapper()
+    if CombatRemotes._netEventRestore then
+        return true
+    end
+    local RS = game:GetService("ReplicatedStorage")
+    local shared = RS:FindFirstChild("Shared")
+    if not shared then
+        return false
+    end
+    local okNet, Net = pcall(auditRequire, shared.Net)
+    local okNames, NetNames = pcall(auditRequire, shared.NetNames)
+    if not okNet or type(Net.event) ~= "function" then
+        return false
+    end
+    local fireId = nil
+    if okNames and type(NetNames) == "table" then
+        for id, name in pairs(NetNames) do
+            if name == "Fire" then
+                fireId = id
+                break
+            end
+        end
+    end
+    local trueEvent = Net.event
+    local hf = hookfunction or (getgenv and getgenv().hookfunction)
+
+    local function isFireId(id)
+        if fireId ~= nil and id == fireId then
+            return true
+        end
+        return id == "Fire"
+    end
+
+    local function wrapRemoteFireServer(remote)
+        if type(remote) ~= "table" and typeof(remote) ~= "Instance" then
+            return
+        end
+        if type(remote.FireServer) ~= "function" or not hf then
+            return
+        end
+        if CombatRemotes._wrappedFireRemotes and CombatRemotes._wrappedFireRemotes[remote] then
+            return
+        end
+        CombatRemotes._wrappedFireRemotes = CombatRemotes._wrappedFireRemotes or {}
+        local origFs = remote.FireServer
+        local oldFs
+        oldFs = hf(origFs, function(self, ...)
+            local args = { ... }
+            if CombatRemotes.combatPatchEnabled() and argsNeedFirePatch(args) then
+                dispatchFireArgs(args)
+            end
+            return oldFs(self, table.unpack(args))
+        end)
+        CombatRemotes._wrappedFireRemotes[remote] = true
+        table.insert(CombatRemotes._restores, function()
+            pcall(hf, origFs, oldFs)
+            if CombatRemotes._wrappedFireRemotes then
+                CombatRemotes._wrappedFireRemotes[remote] = nil
+            end
+        end)
+    end
+
+    Net.event = function(id, ...)
+        local remote = trueEvent(id, ...)
+        if isFireId(id) and remote then
+            wrapRemoteFireServer(remote)
+        end
+        return remote
+    end
+
+    CombatRemotes._netEventRestore = function()
+        Net.event = trueEvent
+        CombatRemotes._netEventRestore = nil
+    end
+    table.insert(CombatRemotes._restores, CombatRemotes._netEventRestore)
+
+    pcall(function()
+        local direct = findFireRemote()
+        if direct then
+            wrapRemoteFireServer(direct)
+        end
+        if fireId then
+            local remote = trueEvent(fireId)
+            wrapRemoteFireServer(remote)
+        end
+    end)
+    return true
+end
+
 local function tryHookFireRemoteDirect()
     local remote = findFireRemote()
     local hf = hookfunction or (getgenv and getgenv().hookfunction)
@@ -203,6 +292,7 @@ end
 function CombatRemotes.install()
     if #CombatRemotes._restores > 0 then
         tryHookFireRemoteDirect()
+        installNetEventFireWrapper()
         return true
     end
 
@@ -213,7 +303,7 @@ function CombatRemotes.install()
         oldNc = hm(game, "__namecall", function(self, ...)
             if CombatRemotes.combatPatchEnabled() and gnm() == "FireServer" and self:IsA("RemoteEvent") then
                 local args = { ... }
-                if self.Name == "Fire" or argsNeedFirePatch(args) then
+                if argsNeedFirePatch(args) or self.Name == "Fire" then
                     dispatchFireArgs(args)
                     return oldNc(self, table.unpack(args))
                 end
@@ -226,6 +316,7 @@ function CombatRemotes.install()
     end
 
     tryHookFireRemoteDirect()
+    installNetEventFireWrapper()
     ensureFireRemoteWatcher()
 
     if #CombatRemotes._restores == 0 then
