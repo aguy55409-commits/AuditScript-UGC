@@ -239,19 +239,6 @@ function PlaceProfile._installNetHooks()
     if restoreEvent then
         table.insert(PlaceProfile._disposables, restoreEvent)
     end
-
-    local _, restoreUnreliable = hookReplace(Net, "unreliable", function(oldUnreliable, netId, ...)
-        if netIdEqual(netId, fireId) or netIdEqual(netId, shotFxId) then
-            local fo, fd = PlaceProfile.vectorsFromFireArgs(...)
-            if fo and fd then
-                dispatchShot(fo, fd, select(1, ...))
-            end
-        end
-        return oldUnreliable(netId, ...)
-    end)
-    if restoreUnreliable then
-        table.insert(PlaceProfile._disposables, restoreUnreliable)
-    end
 end
 
 function PlaceProfile.fireNetId()
