@@ -61,7 +61,49 @@ function UI.build(ctx)
         Default = state.config.aim.aimPart or "Head",
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
+    AimBox:AddToggle("NoSpread", {
+        Text = "No spread (zero bloom on shot)",
+        Default = state.config.aim.noSpread,
+    })
+
+    local RageBox = Tabs.Aim:AddLeftGroupbox("Ragebot")
+    RageBox:AddToggle("Rage", {
+        Text = "Ragebot",
+        Default = state.config.aim.rage,
+    })
+    RageBox:AddSlider("RageFov", {
+        Text = "Rage FOV",
+        Default = state.config.aim.rageFov or 360,
+        Min = 30,
+        Max = 360,
+        Rounding = 0,
+    })
+    RageBox:AddToggle("RageAutoShoot", {
+        Text = "Auto shoot",
+        Default = state.config.aim.rageAutoShoot ~= false,
+    })
+    RageBox:AddSlider("RageShootRate", {
+        Text = "Auto shoot rate",
+        Default = (state.config.aim.rageShootRate or 0.09) * 1000,
+        Min = 40,
+        Max = 250,
+        Rounding = 0,
+        Suffix = "ms",
+    })
+    RageBox:AddToggle("Wallbang", {
+        Text = "Wallbang (no LOS check)",
+        Default = state.config.aim.wallbang,
+    })
+    RageBox:AddToggle("WallbangOnly", {
+        Text = "Wallbang only (hidden targets)",
+        Default = state.config.aim.wallbangOnly,
+    })
+
     local AimRight = Tabs.Aim:AddRightGroupbox("Movement")
+    AimRight:AddToggle("Bhop", {
+        Text = "Auto bhop (hold Space)",
+        Default = state.config.movement and state.config.movement.bhop,
+    })
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -102,6 +144,10 @@ function UI.build(ctx)
     EspBox:AddToggle("TeamCheckVis", {
         Text = "Team check",
         Default = state.config.team.enabled ~= false,
+    })
+    EspBox:AddToggle("OffScreen", {
+        Text = "Off-screen indicators",
+        Default = state.config.visual.offScreen,
     })
 
     local WorldBox = Tabs.Visuals:AddRightGroupbox("World")
@@ -179,6 +225,13 @@ function UI.build(ctx)
             aim.drawFov = toggleVal("DrawFov", aim.drawFov)
             aim.spin = toggleVal("Spin", aim.spin)
             aim.spinSpeed = optVal("SpinSpeed", aim.spinSpeed)
+            aim.noSpread = toggleVal("NoSpread", aim.noSpread)
+            aim.rage = toggleVal("Rage", aim.rage)
+            aim.rageFov = optVal("RageFov", aim.rageFov)
+            aim.rageAutoShoot = toggleVal("RageAutoShoot", aim.rageAutoShoot)
+            aim.rageShootRate = (optVal("RageShootRate", (aim.rageShootRate or 0.09) * 1000) or 90) / 1000
+            aim.wallbang = toggleVal("Wallbang", aim.wallbang)
+            aim.wallbangOnly = toggleVal("WallbangOnly", aim.wallbangOnly)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -188,6 +241,11 @@ function UI.build(ctx)
         c.visual.espEnabled = toggleVal("AuditEsp", c.visual.espEnabled)
         c.visual.skeleton = toggleVal("SkeletonEsp", c.visual.skeleton)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
+        c.visual.offScreen = toggleVal("OffScreen", c.visual.offScreen)
+        if not c.movement then
+            c.movement = { bhop = false }
+        end
+        c.movement.bhop = toggleVal("Bhop", c.movement.bhop)
         local tr = c.tracers
         tr.enabled = toggleVal("Tracers", tr.enabled)
         tr.duration = (optVal("TracerDuration", (tr.duration or 0.4) * 100) or 40) / 100
@@ -209,10 +267,17 @@ function UI.build(ctx)
         "AimVisibleOnly",
         "DrawFov",
         "Spin",
+        "NoSpread",
+        "Rage",
+        "RageAutoShoot",
+        "Wallbang",
+        "WallbangOnly",
+        "Bhop",
         "AuditEsp",
         "SkeletonEsp",
         "HeadDot",
         "TeamCheckVis",
+        "OffScreen",
         "Tracers",
         "WeaponStyle",
     }
@@ -231,6 +296,8 @@ function UI.build(ctx)
             "AimbotSmooth",
             "AimPart",
             "SpinSpeed",
+            "RageFov",
+            "RageShootRate",
             "TracerDuration",
             "TracerLength",
             "WeaponMaterial",

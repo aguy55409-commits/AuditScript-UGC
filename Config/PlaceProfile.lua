@@ -82,6 +82,10 @@ function PlaceProfile.setHookUtil(module)
     PlaceProfile._hookUtil = module
 end
 
+function PlaceProfile.setAimUtil(module)
+    PlaceProfile._aimUtil = module
+end
+
 function PlaceProfile.gameModules()
     return gameModules()
 end
@@ -452,6 +456,13 @@ function PlaceProfile.ensureWeaponHooks()
 
         local workLook = look
         pcall(function()
+            local SpreadUtil = nil
+            pcall(function()
+                SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
+            end)
+            if SpreadUtil and SpreadUtil.configOn and SpreadUtil.configOn() then
+                SpreadUtil.zeroWeaponState(weaponState)
+            end
             for _, mod in ipairs(PlaceProfile._predictModifiers) do
                 local out = mod(weaponState, shotTime, flag1, workLook, flag2)
                 if type(out) == "table" and out.look ~= nil then
@@ -498,6 +509,37 @@ function PlaceProfile.ensureWeaponHooks()
     else
         warn("[Audit] predictShot hook failed — tracers will not run")
     end
+end
+
+function PlaceProfile.fireAt(worldPos)
+    if typeof(worldPos) ~= "Vector3" then
+        return false
+    end
+    PlaceProfile.ensureWeaponHooks()
+    local CWS = gameModules().ClientWeaponState
+    local ws = PlaceProfile.getWeaponState()
+    if not ws then
+        return false
+    end
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return false
+    end
+    local template = PlaceProfile._lastShotArgs
+    local shotTime = workspace:GetServerTimeNow()
+    local flag1 = template and template.flag1 or false
+    local flag2 = template and template.flag2 or false
+    local baseLook = template and template.look or {}
+    local aimUtil = PlaceProfile._aimUtil
+    local look = aimUtil and aimUtil.lookAtPosition(cam, worldPos, baseLook)
+        or baseLook
+    if PlaceProfile._inPredictShot then
+        return false
+    end
+    local ok = pcall(function()
+        CWS.predictShot(ws, shotTime, flag1, look, flag2)
+    end)
+    return ok
 end
 
 function PlaceProfile.onShotFired(callback)

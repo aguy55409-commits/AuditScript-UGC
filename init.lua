@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.13.0"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.14.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -48,8 +48,14 @@ local Visibility = import("Core/Visibility.lua")
 local PlayerRig = import("Core/PlayerRig.lua")
 local ReportLog = import("Core/ReportLog.lua")
 local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
+local AimUtil = import("Core/AimUtil.lua")
+local SpreadUtil = import("Core/SpreadUtil.lua")
+
+PlaceProfile.setAimUtil(AimUtil)
 
 local AuditEsp = import("Features/AuditEsp.lua")
+local OffScreen = import("Features/OffScreen.lua")
+local Bhop = import("Features/Bhop.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
@@ -83,6 +89,8 @@ local state = {
     aimCombat = nil,
     weaponStyle = nil,
     viewmodelUtil = ViewmodelUtil,
+    spreadUtil = SpreadUtil,
+    aimUtil = AimUtil,
 }
 
 if Config.viewmodel and not Config.weapon then
@@ -97,12 +105,19 @@ state.auditEsp = AuditEsp.new(state)
 state.tracers = TracerAudit.new(state)
 state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
+state.offScreen = OffScreen.new(state)
+state.bhop = Bhop.new(state)
 
 local function applyFeatures()
     if Config.visual.espEnabled then
         state.auditEsp:start()
     else
         state.auditEsp:stop()
+    end
+    if Config.visual.offScreen then
+        state.offScreen:start()
+    else
+        state.offScreen:stop()
     end
     if Config.tracers.enabled then
         state.tracers:start()
@@ -115,18 +130,26 @@ local function applyFeatures()
         state.weaponStyle:stop()
     end
     local a = Config.aim
-    if a and (a.aimbot or a.spin) then
+    if a and (a.aimbot or a.spin or a.rage or a.noSpread) then
         state.aimCombat:start()
     else
         state.aimCombat:stop()
+    end
+    local mov = Config.movement
+    if mov and mov.bhop then
+        state.bhop:start()
+    else
+        state.bhop:stop()
     end
 end
 
 local function shutdown()
     state.auditEsp:stop()
+    state.offScreen:stop()
     state.tracers:stop()
     state.weaponStyle:stop()
     state.aimCombat:stop()
+    state.bhop:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end
