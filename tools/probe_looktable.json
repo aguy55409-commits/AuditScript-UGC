@@ -1,0 +1,4 @@
+{
+  "pid": "11352",
+  "source": "local CWS = require(game:GetService(\"ReplicatedStorage\").Shared.Logic.ClientWeaponState)\nlocal old = CWS.predictShot\nCWS.predictShot = function(s, t, b, look, b2)\n  print(\"[Probe] look type\", typeof(look))\n  if type(look)==\"table\" then\n    for k,v in pairs(look) do print(\"  look.\"..tostring(k), typeof(v), v) end\n  end\n  return old(s,t,b,look,b2)\nend\ntask.delay(15, function() CWS.predictShot=old end)\nprint(\"[Probe] fire to capture look table\")\n"
+}

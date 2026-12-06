@@ -1,0 +1,91 @@
+"""Deploy AuditScript to Potassium workspace + load init.lua (private dev handoff)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+AUDIT_VERSION = "audit-0.4-ui"
+ROOT_NAME = "AuditScript"
+AUDIT = Path(__file__).resolve().parents[1]
+REL_FILES = [
+    "init.lua",
+    "Config/Default.lua",
+    "Config/PlaceProfile.lua",
+    "Config/NetMap.lua",
+    "Core/Services.lua",
+    "Core/TeamUtil.lua",
+    "Core/Visibility.lua",
+    "Core/PlayerRig.lua",
+    "Core/ReportLog.lua",
+    "Features/ThirdPerson.lua",
+    "Features/AuditEsp.lua",
+    "Features/TracerAudit.lua",
+    "Features/AimCombat.lua",
+    "Features/Viewmodel.lua",
+    "UI/Linoria.lua",
+    "dev/bootstrap.lua",
+]
+
+
+def main() -> None:
+    entries: list[tuple[str, str]] = []
+    for rel in REL_FILES:
+        path = AUDIT / rel
+        entries.append((rel.replace("\\", "/"), path.read_text(encoding="utf-8")))
+
+    lines = [
+        "-- AuditScript deploy + load (generated, private)",
+        f'getgenv().AUDIT_VERSION = "{AUDIT_VERSION}"',
+        f'print("[Audit] deploying {AUDIT_VERSION} to {ROOT_NAME}/")',
+        f'local ROOT = "{ROOT_NAME}"',
+        "local files = {",
+    ]
+    for rel, content in entries:
+        lines.append(f"\t[{json.dumps(rel)}] = [=[\n{content}]=],")
+    lines.append("}")
+    lines.extend(
+        [
+            "local function ensure(p)",
+            "\tif not isfolder(p) then makefolder(p) end",
+            "end",
+            "ensure(ROOT)",
+            'ensure(ROOT .. "/Config")',
+            'ensure(ROOT .. "/Core")',
+            'ensure(ROOT .. "/Features")',
+            'ensure(ROOT .. "/UI")',
+            'ensure(ROOT .. "/dev")',
+            "for rel, src in pairs(files) do",
+            "\twritefile(ROOT .. '/' .. rel, src)",
+            "end",
+            f'writefile(ROOT .. "/VERSION.txt", "{AUDIT_VERSION}")',
+            "getgenv().AUDIT_ROOT = ROOT",
+            'local initPath = ROOT .. "/init.lua"',
+            "local chunk = loadstring(readfile(initPath), initPath)",
+            'if not chunk then error("[Audit] compile failed") end',
+            "chunk()",
+            f'print("[Audit] {AUDIT_VERSION} deployed from", ROOT)',
+        ]
+    )
+    source = "\n".join(lines)
+
+    tools = Path(__file__).parent
+    out = tools / "args_deploy_audit.json"
+    out.write_text(
+        json.dumps({"source": source, "pid": "11352"}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    manifest = {
+        "version": AUDIT_VERSION,
+        "repo": "aguy55409-commits/AuditScript-UGC",
+        "branch": "main",
+        "files": [rel for rel, _ in entries],
+    }
+    manifest_path = AUDIT / "deploy_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print("wrote", out, "bytes", len(source))
+    print("wrote", manifest_path)
+
+
+if __name__ == "__main__":
+    main()

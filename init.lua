@@ -1,0 +1,124 @@
+--[[ Beta Security Audit Toolkit — authorized testing only ]]
+
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.4-ui"
+
+local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
+
+local function import(path)
+    local read = readfile or (syn and syn.readfile)
+    if not read then
+        error("[Audit] readfile required")
+    end
+    local full = ROOT .. "/" .. path
+    local src = read(full)
+    if not src then
+        error("[Audit] missing " .. full)
+    end
+    return loadstring(src, full)()
+end
+
+local Config = import("Config/Default.lua")
+local PlaceProfile = import("Config/PlaceProfile.lua")
+local Services = import("Core/Services.lua")
+local TeamUtil = import("Core/TeamUtil.lua")
+local Visibility = import("Core/Visibility.lua")
+local PlayerRig = import("Core/PlayerRig.lua")
+local ReportLog = import("Core/ReportLog.lua")
+
+local ThirdPerson = import("Features/ThirdPerson.lua")
+local AuditEsp = import("Features/AuditEsp.lua")
+local TracerAudit = import("Features/TracerAudit.lua")
+local AimCombat = import("Features/AimCombat.lua")
+local Viewmodel = import("Features/Viewmodel.lua")
+local UI = import("UI/Linoria.lua")
+
+local expected = Config.place and Config.place.expectedPlaceId or 0
+if expected ~= 0 and game.PlaceId ~= expected then
+    warn(
+        string.format(
+            "[Audit] PlaceId %s != expected %s (set Config/Default.lua or use 0 to allow)",
+            tostring(game.PlaceId),
+            tostring(expected)
+        )
+    )
+end
+
+local report = ReportLog.new()
+local localPlayer = Services.Players.LocalPlayer
+
+local state = {
+    config = Config,
+    services = Services,
+    placeProfile = PlaceProfile,
+    localPlayer = localPlayer,
+    team = TeamUtil.new(Services, PlaceProfile, Config),
+    visibility = Visibility,
+    playerRig = PlayerRig,
+    report = report,
+    thirdPerson = nil,
+    auditEsp = nil,
+    tracers = nil,
+    aimCombat = nil,
+    viewmodel = nil,
+}
+
+state.thirdPerson = ThirdPerson.new(state)
+state.auditEsp = AuditEsp.new(state)
+state.tracers = TracerAudit.new(state)
+state.aimCombat = AimCombat.new(state)
+state.viewmodel = Viewmodel.new(state)
+
+local function applyFeatures()
+    if Config.camera.forceThirdPerson then
+        state.thirdPerson:start()
+    else
+        state.thirdPerson:stop()
+    end
+    if Config.visual.espEnabled then
+        state.auditEsp:start()
+    else
+        state.auditEsp:stop()
+    end
+    if Config.tracers.enabled then
+        state.tracers:start()
+    else
+        state.tracers:stop()
+    end
+    if Config.viewmodel and Config.viewmodel.enabled then
+        state.viewmodel:start()
+    else
+        state.viewmodel:stop()
+    end
+    local a = Config.aim
+    if a
+        and (a.aimbot or a.silent or a.trigger or a.noSpread or a.spin)
+    then
+        state.aimCombat:start()
+    else
+        state.aimCombat:stop()
+    end
+end
+
+local function shutdown()
+    state.thirdPerson:stop()
+    state.auditEsp:stop()
+    state.tracers:stop()
+    state.viewmodel:stop()
+    state.aimCombat:stop()
+    if PlaceProfile.dispose then
+        pcall(PlaceProfile.dispose)
+    end
+    getgenv().BetaAudit = nil
+end
+
+state.ui = UI.build({
+    state = state,
+    onUnload = shutdown,
+    applyFeatures = applyFeatures,
+})
+
+applyFeatures()
+getgenv().BetaAudit = state
+
+report:add("Session", "Audit toolkit loaded " .. tostring(getgenv().AUDIT_VERSION))
+print("[Audit] loaded for", Config.place.gameName, "PlaceId", game.PlaceId)

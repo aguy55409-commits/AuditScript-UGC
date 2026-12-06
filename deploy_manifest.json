@@ -1,0 +1,23 @@
+{
+  "version": "audit-0.4-ui",
+  "repo": "aguy55409-commits/AuditScript-UGC",
+  "branch": "main",
+  "files": [
+    "init.lua",
+    "Config/Default.lua",
+    "Config/PlaceProfile.lua",
+    "Config/NetMap.lua",
+    "Core/Services.lua",
+    "Core/TeamUtil.lua",
+    "Core/Visibility.lua",
+    "Core/PlayerRig.lua",
+    "Core/ReportLog.lua",
+    "Features/ThirdPerson.lua",
+    "Features/AuditEsp.lua",
+    "Features/TracerAudit.lua",
+    "Features/AimCombat.lua",
+    "Features/Viewmodel.lua",
+    "UI/Linoria.lua",
+    "dev/bootstrap.lua"
+  ]
+}
