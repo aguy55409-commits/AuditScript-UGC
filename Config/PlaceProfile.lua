@@ -131,6 +131,12 @@ local function dispatchShot(origin, direction, extra)
     for _, cb in ipairs(PlaceProfile._shotCallbacks) do
         pcall(cb, origin, direction, extra)
     end
+    local audit = getgenv().BetaAudit
+    if audit and audit.tracers and audit.config and audit.config.tracers and audit.config.tracers.enabled then
+        pcall(function()
+            audit.tracers:drawTracer(origin, direction)
+        end)
+    end
 end
 
 function PlaceProfile.getTeam(player)

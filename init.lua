@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.12.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.12.3"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -48,6 +48,7 @@ local TeamUtil = import("Core/TeamUtil.lua")
 local Visibility = import("Core/Visibility.lua")
 local PlayerRig = import("Core/PlayerRig.lua")
 local ReportLog = import("Core/ReportLog.lua")
+local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
 
 PlaceProfile.setSilentShot(SilentShot)
 
@@ -85,6 +86,7 @@ local state = {
     tracers = nil,
     aimCombat = nil,
     weaponStyle = nil,
+    viewmodelUtil = ViewmodelUtil,
 }
 
 if Config.viewmodel and not Config.weapon then

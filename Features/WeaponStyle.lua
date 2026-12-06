@@ -15,8 +15,29 @@ function WeaponStyle.new(app)
         app = app,
         _renderBound = false,
         _wpHooked = false,
-        _wpRestore = nil,
+        _wpRestore = {},
+        _viewmodelUtil = nil,
     }, WeaponStyle)
+end
+
+function WeaponStyle:_vmUtil()
+    if self._viewmodelUtil then
+        return self._viewmodelUtil
+    end
+    local audit = getgenv().BetaAudit
+    if audit and audit.viewmodelUtil then
+        self._viewmodelUtil = audit.viewmodelUtil
+        return self._viewmodelUtil
+    end
+    return nil
+end
+
+function WeaponStyle:_weaponParts()
+    local util = self:_vmUtil()
+    if util and util.weaponParts then
+        return util.weaponParts(workspace.CurrentCamera)
+    end
+    return {}
 end
 
 function WeaponStyle:_gameRequire(modScript)
@@ -29,9 +50,9 @@ function WeaponStyle:_gameRequire(modScript)
     if not req then
         return nil
     end
-    local ok, wp = pcall(req, modScript)
+    local ok, mod = pcall(req, modScript)
     if ok then
-        return wp
+        return mod
     end
     return nil
 end
@@ -44,39 +65,12 @@ function WeaponStyle:_weaponPresentation()
     return self:_gameRequire(mod)
 end
 
-function WeaponStyle:_weaponParts()
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return {}
-    end
-    local seen = {}
-    local parts = {}
-    local function addPart(part)
-        if seen[part] then
-            return
-        end
-        seen[part] = true
-        parts[#parts + 1] = part
-    end
-    for _, d in ipairs(cam:GetDescendants()) do
-        if d:IsA("BasePart") then
-            local root = d:FindFirstAncestorOfClass("Model")
-            local rootName = root and string.lower(root.Name) or ""
-            if string.find(rootName, "viewmodel", 1, true)
-                or string.find(rootName, "weapon", 1, true)
-                or string.find(rootName, "arms", 1, true)
-                or d.Parent == cam
-            then
-                addPart(d)
-            end
-        end
-    end
-    return parts
-end
-
 function WeaponStyle:_rememberBase(part)
     if part:GetAttribute("AuditBaseTrans") == nil then
         part:SetAttribute("AuditBaseTrans", part.Transparency)
+    end
+    if part:GetAttribute("AuditBaseLTM") == nil then
+        part:SetAttribute("AuditBaseLTM", part.LocalTransparencyModifier)
     end
     if part:GetAttribute("AuditBaseMaterial") == nil then
         part:SetAttribute("AuditBaseMaterial", part.Material.Name)
@@ -96,6 +90,10 @@ function WeaponStyle:_restorePart(part)
     local baseT = part:GetAttribute("AuditBaseTrans")
     if type(baseT) == "number" then
         part.Transparency = baseT
+    end
+    local baseLtm = part:GetAttribute("AuditBaseLTM")
+    if type(baseLtm) == "number" then
+        part.LocalTransparencyModifier = baseLtm
     end
     local baseM = part:GetAttribute("AuditBaseMaterial")
     if type(baseM) == "string" and Enum.Material[baseM] then
@@ -125,12 +123,14 @@ function WeaponStyle:_apply(cfg)
         return
     end
     local parts = self:_weaponParts()
+    local wantTrans = math.clamp(cfg.transparency or 0, 0, 1)
     for _, part in ipairs(parts) do
         self:_rememberBase(part)
         if not cfg.enabled then
             self:_restorePart(part)
         else
-            part.Transparency = math.clamp(cfg.transparency or 0, 0, 1)
+            part.Transparency = wantTrans
+            part.LocalTransparencyModifier = wantTrans
             local matName = cfg.material
             if type(matName) == "string" and matName ~= "" and matName ~= "Default" then
                 local enumMat = Enum.Material[matName]
@@ -143,9 +143,54 @@ function WeaponStyle:_apply(cfg)
                     end
                 end
             else
-                self:_restorePart(part)
-                part.Transparency = math.clamp(cfg.transparency or 0, 0, 1)
+                local baseM = part:GetAttribute("AuditBaseMaterial")
+                if type(baseM) == "string" and Enum.Material[baseM] then
+                    part.Material = Enum.Material[baseM]
+                end
+                local baseT = part:GetAttribute("AuditBaseTrans")
+                if type(baseT) == "number" then
+                    part.Transparency = baseT
+                end
+                part.LocalTransparencyModifier = wantTrans
             end
+        end
+    end
+end
+
+function WeaponStyle:_hookWpFn(wp, key)
+    if type(wp[key]) ~= "function" then
+        return
+    end
+    if self._wpRestore[key] then
+        return
+    end
+    local oldFn = wp[key]
+    local selfRef = self
+    local function wrapped(...)
+        local ret = oldFn(...)
+        local live = selfRef.app.config.weapon
+        if live and live.enabled then
+            selfRef:_apply(live)
+        end
+        return ret
+    end
+    local replacement = wrapped
+    if newcclosure then
+        replacement = newcclosure(wrapped)
+    end
+    if hookfunction then
+        pcall(hookfunction, oldFn, replacement)
+        wp[key] = replacement
+        self._wpRestore[key] = function()
+            pcall(function()
+                hookfunction(replacement, oldFn)
+            end)
+            wp[key] = oldFn
+        end
+    else
+        wp[key] = replacement
+        self._wpRestore[key] = function()
+            wp[key] = oldFn
         end
     end
 end
@@ -161,10 +206,10 @@ function WeaponStyle:_unbindRender()
 end
 
 function WeaponStyle:_unhookPresentation()
-    if self._wpRestore then
-        pcall(self._wpRestore)
-        self._wpRestore = nil
+    for _, restore in pairs(self._wpRestore) do
+        pcall(restore)
     end
+    self._wpRestore = {}
     self._wpHooked = false
 end
 
@@ -173,39 +218,12 @@ function WeaponStyle:_hookPresentation()
         return
     end
     local wp = self:_weaponPresentation()
-    if type(wp) ~= "table" or type(wp.update) ~= "function" then
+    if type(wp) ~= "table" then
         return
     end
     self._wpHooked = true
-    local oldUpdate = wp.update
-    local selfRef = self
-    local function wrapped(...)
-        local ret = oldUpdate(...)
-        local live = selfRef.app.config.weapon
-        if live and live.enabled then
-            selfRef:_apply(live)
-        end
-        return ret
-    end
-    local replacement = wrapped
-    if newcclosure then
-        replacement = newcclosure(wrapped)
-    end
-    if hookfunction then
-        hookfunction(oldUpdate, replacement)
-        wp.update = replacement
-        self._wpRestore = function()
-            pcall(function()
-                hookfunction(replacement, oldUpdate)
-            end)
-            wp.update = oldUpdate
-        end
-    else
-        wp.update = replacement
-        self._wpRestore = function()
-            wp.update = oldUpdate
-        end
-    end
+    self:_hookWpFn(wp, "update")
+    self:_hookWpFn(wp, "fraction")
 end
 
 function WeaponStyle:start()
@@ -217,7 +235,7 @@ function WeaponStyle:start()
     end
     local rs = self.app.services.RunService
     self._renderBound = true
-    rs:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Last.Value, function()
+    rs:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Last.Value + 1, function()
         local live = self.app.config.weapon
         if live and live.enabled then
             self:_apply(live)

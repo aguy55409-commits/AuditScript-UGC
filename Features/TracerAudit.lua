@@ -12,62 +12,42 @@ function TracerAudit.new(app)
 end
 
 function TracerAudit:_ensureFolder()
-    if self._folder and self._folder.Parent then
+    local cam = workspace.CurrentCamera
+    local parent = cam or workspace
+    if self._folder and self._folder.Parent == parent then
         return self._folder
+    end
+    if self._folder then
+        pcall(function()
+            self._folder:Destroy()
+        end)
     end
     local f = Instance.new("Folder")
     f.Name = "AuditTracers"
-    f.Parent = workspace
+    f.Parent = parent
     self._folder = f
     return f
 end
 
+function TracerAudit:_shotOrigin()
+    local util = self.app.viewmodelUtil
+    if util and util.muzzlePosition then
+        local pos = util.muzzlePosition(workspace.CurrentCamera)
+        if typeof(pos) == "Vector3" then
+            return pos
+        end
+    end
+    local cam = workspace.CurrentCamera
+    return cam and cam.CFrame.Position or Vector3.zero
+end
+
 function TracerAudit:_shouldDraw()
     local now = os.clock()
-    if now - self._lastAt < 0.03 then
+    if now - self._lastAt < 0.02 then
         return false
     end
     self._lastAt = now
     return true
-end
-
-function TracerAudit:_spawnBeam(origin, endPos, color, duration, width)
-    local dist = (endPos - origin).Magnitude
-    if dist < 0.5 then
-        return
-    end
-    local folder = self:_ensureFolder()
-    local host = Instance.new("Part")
-    host.Name = "TracerHost"
-    host.Anchored = true
-    host.CanCollide = false
-    host.CanQuery = false
-    host.CanTouch = false
-    host.Transparency = 1
-    host.Size = Vector3.new(0.2, 0.2, 0.2)
-    host.CFrame = CFrame.new(origin)
-    host.Parent = folder
-
-    local a0 = Instance.new("Attachment")
-    a0.Position = Vector3.zero
-    a0.Parent = host
-    local a1 = Instance.new("Attachment")
-    a1.Position = host.CFrame:PointToObjectSpace(endPos)
-    a1.Parent = host
-
-    local beam = Instance.new("Beam")
-    beam.Attachment0 = a0
-    beam.Attachment1 = a1
-    beam.Color = ColorSequence.new(color)
-    beam.LightEmission = 1
-    beam.LightInfluence = 0
-    beam.FaceCamera = true
-    beam.Width0 = width
-    beam.Width1 = width
-    beam.Transparency = NumberSequence.new(0.1)
-    beam.Parent = host
-
-    game:GetService("Debris"):AddItem(host, duration)
 end
 
 function TracerAudit:_spawnPart(origin, endPos, color, duration, thickness)
@@ -88,7 +68,7 @@ function TracerAudit:_spawnPart(origin, endPos, color, duration, thickness)
     part.Color = color
     part.Size = Vector3.new(thickness, thickness, dist)
     part.CFrame = CFrame.lookAt(mid, endPos)
-    part.Transparency = 0.05
+    part.Transparency = 0
     part.Parent = folder
     game:GetService("Debris"):AddItem(part, duration)
 end
@@ -101,48 +81,53 @@ function TracerAudit:drawTracer(origin, direction)
     if not self:_shouldDraw() then
         return
     end
-    if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
+    if typeof(direction) ~= "Vector3" then
         return
     end
-    local dir = direction.Magnitude > 1e-4 and direction.Unit or Vector3.new(0, 0, -1)
-    local length = cfg.length or 450
-    local duration = cfg.duration or 0.4
+    if typeof(origin) ~= "Vector3" then
+        origin = self:_shotOrigin()
+    end
+    local dir = direction.Magnitude > 1e-4 and direction.Unit or nil
+    local cam = workspace.CurrentCamera
+    if not dir and cam then
+        dir = cam.CFrame.LookVector
+    end
+    if not dir then
+        return
+    end
+    local length = cfg.length or 600
+    local duration = cfg.duration or 0.45
     local color = cfg.color or Color3.fromRGB(255, 220, 80)
-    local width = math.clamp((cfg.thickness or 0.2) * 6, 0.25, 2)
-    local thickness = math.clamp(cfg.thickness or 0.2, 0.1, 0.65)
+    local thickness = math.clamp(cfg.thickness or 0.25, 0.12, 0.9)
     local endPos = origin + dir * length
 
-    self:_spawnBeam(origin, endPos, color, duration, width)
-    self:_spawnPart(origin, endPos, color, duration * 0.85, thickness)
+    self:_spawnPart(origin, endPos, color, duration, thickness)
 
-    if Drawing and Drawing.new then
-        local cam = workspace.CurrentCamera
-        if cam then
-            local function w2s(v)
-                local p, on = cam:WorldToViewportPoint(v)
-                return Vector2.new(p.X, p.Y), on and p.Z > 0
-            end
-            local a, oa = w2s(origin)
-            local b, ob = w2s(endPos)
-            if oa or ob then
-                local ln = Drawing.new("Line")
-                ln.From = a
-                ln.To = b
-                ln.Thickness = math.clamp((cfg.lineThickness or 2), 1, 6)
-                ln.Color = color
-                ln.Visible = true
-                task.delay(duration, function()
-                    pcall(function()
-                        ln:Remove()
-                    end)
+    if Drawing and Drawing.new and cam then
+        local function w2s(v)
+            local p, on = cam:WorldToViewportPoint(v)
+            return Vector2.new(p.X, p.Y), on and p.Z > 0
+        end
+        local a, oa = w2s(origin)
+        local b, ob = w2s(endPos)
+        if oa or ob then
+            local ln = Drawing.new("Line")
+            ln.From = a
+            ln.To = b
+            ln.Thickness = math.clamp((cfg.lineThickness or 3), 1, 8)
+            ln.Color = color
+            ln.Visible = true
+            task.delay(duration, function()
+                pcall(function()
+                    ln:Remove()
                 end)
-            end
+            end)
         end
     end
 end
 
 function TracerAudit:_onVectors(origin, direction)
-    if origin and direction then
+    if direction then
         self:drawTracer(origin, direction)
     end
 end
@@ -154,11 +139,8 @@ function TracerAudit:_onFire(netId, ...)
     end
     local fireId = profile.fireNetId and profile.fireNetId()
     local fxId = profile.shotFxNetId and profile.shotFxNetId()
-    local eq = profile.netIdEqual
-    if not eq then
-        eq = function(a, b)
-            return tostring(a) == tostring(b)
-        end
+    local eq = profile.netIdEqual or function(a, b)
+        return tostring(a) == tostring(b)
     end
     if not eq(netId, fireId) and not eq(netId, fxId) then
         return
@@ -166,8 +148,6 @@ function TracerAudit:_onFire(netId, ...)
     local origin, direction
     if profile.vectorsFromFireArgs then
         origin, direction = profile.vectorsFromFireArgs(...)
-    elseif profile.vectorsFromShotPayload then
-        origin, direction = profile.vectorsFromShotPayload(select(1, ...))
     end
     self:_onVectors(origin, direction)
 end
@@ -178,9 +158,6 @@ function TracerAudit:start()
     local profile = self.app.placeProfile
     if profile.ensureWeaponHooks then
         profile.ensureWeaponHooks()
-    end
-    if profile._installNetHooks then
-        profile._installNetHooks()
     end
     if profile.onShotFired then
         self._shotConn = profile.onShotFired(function(origin, direction)
