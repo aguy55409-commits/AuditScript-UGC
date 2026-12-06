@@ -6,6 +6,25 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PlaceProfile = {
+    gameName = "Ugc",
+    placeId = 126053292546368,
+    netIds = {},
+    _teams = {},
+    _disposables = {},
+    _shotCallbacks = {},
+    _lastFireArgs = nil,
+    _lastWeaponState = nil,
+    _netListeners = {},
+    _predictModifiers = {},
+    _lastShotArgs = nil,
+    _lastSilentPoint = nil,
+    _lastShotDirection = nil,
+    _lastWorkLook = nil,
+    silentShot = nil,
+    _hookUtil = nil,
+}
+
 local function auditRequire(moduleScript)
     local req = (getgenv and getgenv().AUDIT_REQUIRE)
         or require
@@ -56,25 +75,6 @@ local function netIdEqual(a, b)
     end
     return tostring(a) == tostring(b)
 end
-
-local PlaceProfile = {
-    gameName = "Ugc",
-    placeId = 126053292546368,
-    netIds = {},
-    _teams = {},
-    _disposables = {},
-    _shotCallbacks = {},
-    _lastFireArgs = nil,
-    _lastWeaponState = nil,
-    _netListeners = {},
-    _predictModifiers = {},
-    _lastShotArgs = nil,
-    _lastSilentPoint = nil,
-    _lastShotDirection = nil,
-    _lastWorkLook = nil,
-    silentShot = nil,
-    _hookUtil = nil,
-}
 
 function PlaceProfile.setHookUtil(module)
     PlaceProfile._hookUtil = module
