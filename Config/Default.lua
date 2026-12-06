@@ -86,7 +86,6 @@ return {
         drawFov = false,
         spin = false,
         spinSpeed = 24,
-        noSpread = false,
         recoilPull = false,
         recoilPullStrength = 0.82,
         recoilPullSpeed = 22,
@@ -94,6 +93,9 @@ return {
         wallbangOnly = false,
         wallbangFov = 90,
         wallbangPenetrate = true,
+        rapidFire = false,
+        rapidFireRate = 22,
+        rapidFireMacro = true,
     },
     report = {
         autoStamp = true,

@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.17.5"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.18.1"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -49,18 +49,16 @@ local PlayerRig = import("Core/PlayerRig.lua")
 local ReportLog = import("Core/ReportLog.lua")
 local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
 local AimUtil = import("Core/AimUtil.lua")
-local SpreadUtil = import("Core/SpreadUtil.lua")
-local WeaponStatsHook = import("Core/WeaponStatsHook.lua")
+local FireRateHook = import("Core/FireRateHook.lua")
 local MaterialPresets = import("Core/MaterialPresets.lua")
 
 PlaceProfile.setAimUtil(AimUtil)
-SpreadUtil.setWeaponStatsHookModule(WeaponStatsHook)
 
 local AuditEsp = import("Features/AuditEsp.lua")
 local OffScreen = import("Features/OffScreen.lua")
-local NoSpread = import("Features/NoSpread.lua")
 local RecoilPull = import("Features/RecoilPull.lua")
 local Wallbang = import("Features/Wallbang.lua")
+local RapidFire = import("Features/RapidFire.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
@@ -99,8 +97,9 @@ local state = {
     aimCombat = nil,
     weaponStyle = nil,
     viewmodelUtil = ViewmodelUtil,
-    spreadUtil = SpreadUtil,
     aimUtil = AimUtil,
+    fireRateHook = FireRateHook,
+    hookUtil = HookUtil,
     materialPresets = MaterialPresets,
 }
 
@@ -113,9 +112,9 @@ state.tracers = TracerAudit.new(state)
 state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
-state.noSpread = NoSpread.new(state)
 state.recoilPull = RecoilPull.new(state)
 state.wallbang = Wallbang.new(state)
+state.rapidFire = RapidFire.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
@@ -174,11 +173,6 @@ local function applyFeatures()
     else
         state.aimCombat:stop()
     end
-    if a and a.noSpread then
-        state.noSpread:start()
-    else
-        state.noSpread:stop()
-    end
     if a and a.recoilPull then
         state.recoilPull:start()
     else
@@ -188,6 +182,14 @@ local function applyFeatures()
         state.wallbang:start()
     else
         state.wallbang:stop()
+    end
+    if a and a.rapidFire then
+        state.rapidFire:start()
+    else
+        state.rapidFire:stop()
+    end
+    if PlaceProfile.syncNetEventHook then
+        pcall(PlaceProfile.syncNetEventHook)
     end
 end
 
@@ -202,9 +204,9 @@ local function shutdown()
     state.crosshair:stop()
     state.fullbright:stop()
     state.aimCombat:stop()
-    state.noSpread:stop()
     state.recoilPull:stop()
     state.wallbang:stop()
+    state.rapidFire:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

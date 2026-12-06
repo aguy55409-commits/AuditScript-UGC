@@ -1,0 +1,211 @@
+--[[ Client fire-rate / cooldown hooks for audit rapid-fire probes. ]]
+
+local FireRateHook = {
+    _installed = false,
+    _restores = {},
+}
+
+local SKIP = {
+    predictshot = true,
+    wantsshot = true,
+    fireat = true,
+    getweaponstate = true,
+}
+
+local TIME_KEY = {
+    cooldown = true,
+    nextshot = true,
+    nextfire = true,
+    fireready = true,
+    shotready = true,
+    refire = true,
+    delay = true,
+    interval = true,
+    rate = true,
+    rpm = true,
+}
+
+local function rapidOn()
+    local audit = getgenv().BetaAudit
+    return audit and audit.config and audit.config.aim and audit.config.aim.rapidFire == true
+end
+
+local function keyLooksTimer(name)
+    if type(name) ~= "string" then
+        return false
+    end
+    local lk = string.lower(name)
+    if string.find(lk, "lastfire", 1, true) or string.find(lk, "lastshot", 1, true) then
+        return true
+    end
+    for token in pairs(TIME_KEY) do
+        if string.find(lk, token, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function zeroFireTimers(weaponState)
+    if type(weaponState) ~= "table" then
+        return
+    end
+    local now = workspace:GetServerTimeNow()
+    for k, v in pairs(weaponState) do
+        if type(k) == "string" then
+            if keyLooksTimer(k) then
+                pcall(function()
+                    if type(v) == "number" then
+                        if string.find(string.lower(k), "last", 1, true) then
+                            weaponState[k] = now - 1e6
+                        else
+                            weaponState[k] = 0
+                        end
+                    elseif type(v) == "table" then
+                        for tk, tv in pairs(v) do
+                            if type(tv) == "number" and type(tk) == "string" and keyLooksTimer(tk) then
+                                v[tk] = 0
+                            end
+                        end
+                    end
+                end)
+            end
+        end
+    end
+    if weaponState.shotInBurst ~= nil then
+        pcall(function()
+            weaponState.shotInBurst = 0
+        end)
+    end
+end
+
+function FireRateHook.zeroWeaponFireTimers(weaponState)
+    zeroFireTimers(weaponState)
+end
+
+local function fnLooksFireRate(name)
+    if type(name) ~= "string" then
+        return false
+    end
+    local lk = string.lower(name)
+    if SKIP[lk] then
+        return false
+    end
+    if lk == "canfire" then
+        return true
+    end
+    if string.find(lk, "fire", 1, true) and (string.find(lk, "cool", 1, true) or string.find(lk, "delay", 1, true) or string.find(lk, "interval", 1, true) or string.find(lk, "rate", 1, true)) then
+        return true
+    end
+    if string.find(lk, "cooldown", 1, true) or string.find(lk, "refire", 1, true) then
+        return true
+    end
+    return false
+end
+
+local function wrapFn(owner, name, orig, hookUtil)
+    local lk = string.lower(name)
+    local function handler(oldFn, ...)
+        if not rapidOn() then
+            return oldFn(...)
+        end
+        local args = table.pack(...)
+        for i = 1, args.n do
+            if type(args[i]) == "table" and rawget(args[i], "bloom") ~= nil and rawget(args[i], "localSeq") ~= nil then
+                zeroFireTimers(args[i])
+            end
+        end
+        if lk == "canfire" then
+            return true
+        end
+        local results = table.pack(pcall(oldFn, ...))
+        if not results[1] then
+            return oldFn(...)
+        end
+        for i = 2, results.n do
+            if type(results[i]) == "number" then
+                results[i] = 0
+            elseif type(results[i]) == "boolean" and lk == "canfire" then
+                results[i] = true
+            end
+        end
+        return table.unpack(results, 2, results.n)
+    end
+    local _, restore
+    if hookUtil and hookUtil.replace then
+        _, restore = hookUtil.replace(owner, name, handler)
+    else
+        owner[name] = function(...)
+            return handler(orig, ...)
+        end
+        restore = function()
+            owner[name] = orig
+        end
+    end
+    return restore
+end
+
+local function hookTable(mod, tag, hookUtil)
+    if type(mod) ~= "table" then
+        return 0
+    end
+    local n = 0
+    for key, value in pairs(mod) do
+        if type(key) == "string" and type(value) == "function" and fnLooksFireRate(key) then
+            local restore = wrapFn(mod, key, value, hookUtil)
+            if restore then
+                table.insert(FireRateHook._restores, restore)
+                n += 1
+            end
+        end
+    end
+    return n
+end
+
+function FireRateHook.install(deps)
+    if FireRateHook._installed then
+        return true
+    end
+    deps = deps or {}
+    local placeProfile = deps.placeProfile
+    local hookUtil = deps.hookUtil
+    if not placeProfile or not placeProfile.gameModules then
+        return false
+    end
+    local ok, mods = pcall(placeProfile.gameModules)
+    if not ok or not mods then
+        return false
+    end
+    local total = 0
+    if type(mods.ClientWeaponState) == "table" then
+        total += hookTable(mods.ClientWeaponState, "CWS", hookUtil)
+    end
+    local shared = mods.Shared
+    local logic = shared and shared:FindFirstChild("Logic")
+    local wsScript = logic and logic:FindFirstChild("WeaponStats")
+    if wsScript then
+        local req = (getgenv and getgenv().AUDIT_REQUIRE) or require
+        local weaponStats
+        pcall(function()
+            weaponStats = req(wsScript)
+        end)
+        if type(weaponStats) == "table" then
+            total += hookTable(weaponStats, "WeaponStats", hookUtil)
+        end
+    end
+    FireRateHook._installed = total > 0
+    if total > 0 then
+        print("[Audit] Rapid fire hooks:", total)
+    end
+    return FireRateHook._installed
+end
+
+function FireRateHook.release()
+    for i = #FireRateHook._restores, 1, -1 do
+        pcall(FireRateHook._restores[i])
+    end
+    FireRateHook._restores = {}
+    FireRateHook._installed = false
+end
+
+return FireRateHook

@@ -61,15 +61,12 @@ function UI.build(ctx)
         Default = state.config.aim.aimPart or "Head",
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
-    AimBox:AddToggle("NoSpread", {
-        Text = "No spread",
-        Default = state.config.aim.noSpread,
-    })
-    AimBox:AddToggle("RecoilPull", {
-        Text = "Recoil pull",
+    local RecoilBox = Tabs.Aim:AddLeftGroupbox("Recoil")
+    RecoilBox:AddToggle("RecoilPull", {
+        Text = "Recoil pull (pulldown)",
         Default = state.config.aim.recoilPull,
     })
-    AimBox:AddSlider("RecoilPullStrength", {
+    RecoilBox:AddSlider("RecoilPullStrength", {
         Text = "Pull strength",
         Default = (state.config.aim.recoilPullStrength or 0.82) * 100,
         Min = 20,
@@ -77,7 +74,7 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = "%",
     })
-    AimBox:AddSlider("RecoilPullSpeed", {
+    RecoilBox:AddSlider("RecoilPullSpeed", {
         Text = "Pull speed",
         Default = state.config.aim.recoilPullSpeed or 22,
         Min = 6,
@@ -104,6 +101,23 @@ function UI.build(ctx)
     WallbangBox:AddToggle("WallbangPenetrate", {
         Text = "Penetrate raycast (client)",
         Default = state.config.aim.wallbangPenetrate ~= false,
+    })
+
+    local RapidBox = Tabs.Aim:AddLeftGroupbox("Rapid fire")
+    RapidBox:AddToggle("RapidFire", {
+        Text = "Rapid fire",
+        Default = state.config.aim.rapidFire,
+    })
+    RapidBox:AddSlider("RapidFireRate", {
+        Text = "Shots per second",
+        Default = state.config.aim.rapidFireRate or 22,
+        Min = 6,
+        Max = 45,
+        Rounding = 0,
+    })
+    RapidBox:AddToggle("RapidFireMacro", {
+        Text = "Extra predict while holding fire",
+        Default = state.config.aim.rapidFireMacro ~= false,
     })
 
     local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
@@ -311,7 +325,6 @@ function UI.build(ctx)
             aim.drawFov = toggleVal("DrawFov", aim.drawFov)
             aim.spin = toggleVal("Spin", aim.spin)
             aim.spinSpeed = optVal("SpinSpeed", aim.spinSpeed)
-            aim.noSpread = toggleVal("NoSpread", aim.noSpread)
             aim.recoilPull = toggleVal("RecoilPull", aim.recoilPull)
             aim.recoilPullStrength = (optVal("RecoilPullStrength", (aim.recoilPullStrength or 0.82) * 100) or 82) / 100
             aim.recoilPullSpeed = optVal("RecoilPullSpeed", aim.recoilPullSpeed or 22)
@@ -319,6 +332,9 @@ function UI.build(ctx)
             aim.wallbangFov = optVal("WallbangFov", aim.wallbangFov or 90)
             aim.wallbangOnly = toggleVal("WallbangOnly", aim.wallbangOnly)
             aim.wallbangPenetrate = toggleVal("WallbangPenetrate", aim.wallbangPenetrate ~= false)
+            aim.rapidFire = toggleVal("RapidFire", aim.rapidFire)
+            aim.rapidFireRate = optVal("RapidFireRate", aim.rapidFireRate or 22)
+            aim.rapidFireMacro = toggleVal("RapidFireMacro", aim.rapidFireMacro ~= false)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -367,11 +383,12 @@ function UI.build(ctx)
         "AimVisibleOnly",
         "DrawFov",
         "Spin",
-        "NoSpread",
         "RecoilPull",
         "Wallbang",
         "WallbangOnly",
         "WallbangPenetrate",
+        "RapidFire",
+        "RapidFireMacro",
         "SpeedHud",
         "Chams",
         "ChamThroughWalls",
@@ -406,6 +423,7 @@ function UI.build(ctx)
             "RecoilPullStrength",
             "RecoilPullSpeed",
             "WallbangFov",
+            "RapidFireRate",
             "ChamMaterial",
             "ChamFill",
             "WeaponTransparency",

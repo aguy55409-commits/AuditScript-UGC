@@ -154,13 +154,20 @@ local function captureAuditOrigNetEvent()
     return g.AUDIT_ORIG.netEvent
 end
 
-local function spreadNeedsFirePatch()
-    local spread = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
-    return spread and spread.configOn and spread.configOn()
+local function wallbangNeedsFirePatch()
+    local audit = getgenv().BetaAudit
+    local cfg = audit and audit.config and audit.config.aim
+    return cfg and cfg.wallbang == true
+end
+
+local function rapidFireNeedsNetHook()
+    local audit = getgenv().BetaAudit
+    local cfg = audit and audit.config and audit.config.aim
+    return cfg and cfg.rapidFire == true
 end
 
 local function netHookNeeded()
-    if spreadNeedsFirePatch() then
+    if wallbangNeedsFirePatch() or rapidFireNeedsNetHook() then
         return true
     end
     for _, listener in ipairs(PlaceProfile._netListeners) do
@@ -211,12 +218,14 @@ function PlaceProfile.ensureNetEventHook()
             PlaceProfile._lastFireArgs = args
         end
         pcall(function()
-            local spread = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
-            if spread and spread.configOn and spread.configOn() and netIdEqual(netId, fireId) then
-                for i = 1, #args do
-                    if type(args[i]) == "table" then
-                        spread.patchFirePayload(args[i])
-                    end
+            if not netIdEqual(netId, fireId) then
+                return
+            end
+            local audit = getgenv().BetaAudit
+            local wallbang = audit and audit.wallbang
+            for i = 1, #args do
+                if type(args[i]) == "table" and wallbang and wallbang.patchFirePayload then
+                    wallbang:patchFirePayload(args[i])
                 end
             end
         end)
@@ -485,10 +494,6 @@ function PlaceProfile.ensureWeaponHooks()
 
         local workLook = look
         pcall(function()
-            local SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
-            if SpreadUtil and SpreadUtil.applyPreShot then
-                workLook = SpreadUtil.applyPreShot(weaponState, workLook)
-            end
             for _, mod in ipairs(PlaceProfile._predictModifiers) do
                 local out = mod(weaponState, shotTime, flag1, workLook, flag2)
                 if type(out) == "table" and out.look ~= nil then
@@ -498,9 +503,7 @@ function PlaceProfile.ensureWeaponHooks()
         end)
 
         local okShot, shotOut = pcall(function()
-            local SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
-            local predict = origPredict
-            local packed = table.pack(
+            return origPredict(
                 weaponState,
                 shotTime,
                 flag1,
@@ -508,10 +511,6 @@ function PlaceProfile.ensureWeaponHooks()
                 flag2,
                 table.unpack(extraArgs, 1, extraArgs.n)
             )
-            if SpreadUtil and SpreadUtil.shieldedCall then
-                return SpreadUtil.shieldedCall(predict, table.unpack(packed, 1, packed.n))
-            end
-            return predict(table.unpack(packed, 1, packed.n))
         end)
         PlaceProfile._inPredictShot = false
         if not okShot then
@@ -531,10 +530,6 @@ function PlaceProfile.ensureWeaponHooks()
         end
         local shotResult = shotOut
         pcall(function()
-            local SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
-            if SpreadUtil and SpreadUtil.applyPostShot then
-                shotResult = SpreadUtil.applyPostShot(weaponState, shotResult) or shotResult
-            end
             local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
             queueDispatchShot(origin, direction, extra)
         end)
@@ -675,13 +670,6 @@ function PlaceProfile.fireTestShot(origin, direction)
 end
 
 function PlaceProfile.dispose()
-    pcall(function()
-        local audit = getgenv().BetaAudit
-        local spread = audit and audit.spreadUtil
-        if spread and spread.releaseWeaponStatsHooks then
-            spread.releaseWeaponStatsHooks()
-        end
-    end)
     for i = #PlaceProfile._disposables, 1, -1 do
         pcall(PlaceProfile._disposables[i])
     end
