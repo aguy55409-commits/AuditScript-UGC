@@ -76,7 +76,13 @@ function CombatRemotes.combatPatchEnabled()
     if not cfg then
         return false
     end
-    return cfg.silentAim == true
+    if cfg.silentAim == true then
+        return true
+    end
+    if cfg.backtrack == true and cfg.backtrackAim ~= false then
+        return true
+    end
+    return false
 end
 
 function CombatRemotes.hookNeeded()

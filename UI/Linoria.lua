@@ -151,6 +151,23 @@ function UI.build(ctx)
         Suffix = "%",
     })
 
+    local BacktrackBox = Tabs.Aim:AddRightGroupbox("Backtrack")
+    BacktrackBox:AddToggle("Backtrack", {
+        Text = "Backtrack ghost (green)",
+        Default = state.config.aim.backtrack == true,
+    })
+    BacktrackBox:AddSlider("BacktrackMs", {
+        Text = "History (ms)",
+        Default = state.config.aim.backtrackMs or 180,
+        Min = 40,
+        Max = 400,
+        Rounding = 0,
+    })
+    BacktrackBox:AddToggle("BacktrackAim", {
+        Text = "Hits count (patch Fire)",
+        Default = state.config.aim.backtrackAim ~= false,
+    })
+
     local TriggerBox = Tabs.Aim:AddRightGroupbox("Triggerbot")
     TriggerBox:AddToggle("Triggerbot", {
         Text = "Triggerbot (virtual LMB)",
@@ -388,6 +405,9 @@ function UI.build(ctx)
             aim.silentAim = toggleVal("SilentAim", aim.silentAim)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
+            aim.backtrack = toggleVal("Backtrack", aim.backtrack)
+            aim.backtrackMs = optVal("BacktrackMs", aim.backtrackMs or 180)
+            aim.backtrackAim = toggleVal("BacktrackAim", aim.backtrackAim ~= false)
             aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
             aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 0)
             aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly ~= false)
@@ -476,6 +496,8 @@ function UI.build(ctx)
         "RecoilPull",
         "SilentAim",
         "SilentVisibleOnly",
+        "Backtrack",
+        "BacktrackAim",
         "Triggerbot",
         "TriggerbotVisibleOnly",
         "WalkSpeedBoost",
@@ -513,6 +535,7 @@ function UI.build(ctx)
             "RecoilPullStrength",
             "RecoilPullSpeed",
             "SilentAimFov",
+            "BacktrackMs",
             "TriggerbotDelay",
             "TriggerbotActivation",
             "WalkSpeed",

@@ -162,6 +162,31 @@ function Triggerbot:_tick()
         return
     end
 
+    local bt = self.app.backtrack
+    if bt and bt.enabled and type(bt.enabled) == "function" and bt:enabled() and bt:crosshairOnGhost and bt:crosshairOnGhost() then
+        local throttle = self:_delay()
+        local useHold = throttle <= 0
+        if useHold then
+            if not self:_userHoldingFire() then
+                if not self._holding and vi.setMouseButton1 and vi.setMouseButton1(true) then
+                    self._holding = true
+                end
+            else
+                self:_releaseSynthetic()
+            end
+        else
+            self:_releaseSynthetic()
+            local now = os.clock()
+            if now - self._lastShot >= throttle and not self:_userHoldingFire() then
+                self._lastShot = now
+                if vi.click then
+                    vi.click()
+                end
+            end
+        end
+        return
+    end
+
     local onTarget = self:_crosshairHit()
     local throttle = self:_delay()
     local useHold = throttle <= 0

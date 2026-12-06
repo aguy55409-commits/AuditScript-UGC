@@ -97,6 +97,9 @@ return {
         triggerbotDelayMs = 0,
         triggerbotVisibleOnly = true,
         triggerbotActivation = "Always",
+        backtrack = false,
+        backtrackMs = 180,
+        backtrackAim = true,
     },
     report = {
         autoStamp = true,
