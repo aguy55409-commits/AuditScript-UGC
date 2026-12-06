@@ -25,20 +25,27 @@ function HookUtil.replace(owner, key, handler)
     end
 
     local restore = nil
+    local installed = replacement
+
     if hookfunction then
-        local hooked = hookfunction(orig, replacement)
-        owner[key] = hooked or replacement
-        restore = function()
-            pcall(function()
-                hookfunction(hooked or replacement, orig)
-            end)
-            owner[key] = orig
+        local ok, hooked = pcall(hookfunction, orig, replacement)
+        if ok and hooked then
+            installed = hooked
+            owner[key] = hooked
+        else
+            owner[key] = replacement
         end
     else
         owner[key] = replacement
-        restore = function()
-            owner[key] = orig
+    end
+
+    restore = function()
+        if hookfunction then
+            pcall(function()
+                hookfunction(installed, orig)
+            end)
         end
+        owner[key] = orig
     end
 
     return orig, restore

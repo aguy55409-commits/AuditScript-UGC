@@ -371,8 +371,11 @@ function PlaceProfile.ensureWeaponHooks()
     if PlaceProfile._predictHooked then
         return
     end
-    PlaceProfile._predictHooked = true
     local ClientWeaponState = gameModules().ClientWeaponState
+    if type(ClientWeaponState.predictShot) ~= "function" then
+        warn("[Audit] ClientWeaponState.predictShot missing")
+        return
+    end
 
     local _, restorePredict = hookReplace(ClientWeaponState, "predictShot", function(
         origPredict,
@@ -442,10 +445,13 @@ function PlaceProfile.ensureWeaponHooks()
         return shotResult
     end)
     if restorePredict then
+        PlaceProfile._predictHooked = true
         table.insert(PlaceProfile._disposables, function()
             restorePredict()
             PlaceProfile._predictHooked = nil
         end)
+    else
+        warn("[Audit] predictShot hook failed — silent/trigger/tracers will not run")
     end
 end
 

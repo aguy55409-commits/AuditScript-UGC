@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.12"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.12.1"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -28,6 +28,13 @@ local function import(path)
         error("[Audit] compile " .. full .. ": " .. tostring(err))
     end
     return chunk()
+end
+
+if getgenv().BetaAudit and getgenv().BetaAudit.placeProfile then
+    pcall(function()
+        getgenv().BetaAudit.placeProfile.dispose()
+    end)
+    getgenv().BetaAudit = nil
 end
 
 local Config = import("Config/Default.lua")
@@ -136,10 +143,13 @@ state.ui = UI.build({
 
 getgenv().BetaAudit = state
 
-pcall(function()
+local hookOk, hookErr = pcall(function()
     PlaceProfile.ensureWeaponHooks()
     PlaceProfile._installNetHooks()
 end)
+if not hookOk then
+    warn("[Audit] hook install failed:", hookErr)
+end
 
 applyFeatures()
 
