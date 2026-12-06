@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.25.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.25.3"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -54,6 +54,7 @@ local CombatRemotes = import("Core/CombatRemotes.lua")
 local FirePayloadUtil = import("Core/FirePayloadUtil.lua")
 local FireAimPatch = import("Core/FireAimPatch.lua")
 local AimTargetCache = import("Core/AimTargetCache.lua")
+local VirtualInput = import("Core/VirtualInput.lua")
 local TargetSelect = import("Core/TargetSelect.lua")
 local MaterialPresets = import("Core/MaterialPresets.lua")
 
@@ -110,6 +111,7 @@ local state = {
     firePayloadUtil = FirePayloadUtil,
     fireAimPatch = FireAimPatch,
     aimTargetCache = AimTargetCache,
+    virtualInput = VirtualInput,
     materialPresets = MaterialPresets,
 }
 

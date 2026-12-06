@@ -153,7 +153,7 @@ function UI.build(ctx)
 
     local TriggerBox = Tabs.Aim:AddRightGroupbox("Triggerbot")
     TriggerBox:AddToggle("Triggerbot", {
-        Text = "Triggerbot (crosshair)",
+        Text = "Triggerbot (virtual LMB)",
         Default = state.config.aim.triggerbot == true,
     })
     TriggerBox:AddSlider("TriggerbotDelay", {

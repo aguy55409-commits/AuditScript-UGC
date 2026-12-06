@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.25.2",
+  "version": "audit-0.25.3",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -16,6 +16,7 @@
     "Core/CombatRemotes.lua",
     "Core/FirePayloadUtil.lua",
     "Core/FireAimPatch.lua",
+    "Core/VirtualInput.lua",
     "Core/MaterialPresets.lua",
     "Core/Services.lua",
     "Core/TeamUtil.lua",
