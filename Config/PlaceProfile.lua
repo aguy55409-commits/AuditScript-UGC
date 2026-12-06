@@ -202,9 +202,6 @@ function PlaceProfile.ensureWeaponHooks()
                 if out.aimPoint then
                     silentPoint = out.aimPoint
                 end
-                if out.noSpread then
-                    weaponState.bloom = 0
-                end
             end
         end
 

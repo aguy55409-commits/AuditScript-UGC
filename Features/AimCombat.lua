@@ -91,6 +91,34 @@ function AimCombat:zeroSpreadState(weaponState)
     end
 end
 
+local function zeroSpreadLook(look)
+    if type(look) ~= "table" then
+        return look
+    end
+    local out = cloneLook(look)
+    for _, key in ipairs({ "bloom", "spread", "inaccuracy", "dispersion", "accuracyPenalty" }) do
+        if out[key] ~= nil and type(out[key]) == "number" then
+            out[key] = 0
+        end
+    end
+    if typeof(out.velocity) == "Vector3" then
+        out.velocity = Vector3.zero
+    end
+    if typeof(out.vel) == "Vector3" then
+        out.vel = Vector3.zero
+    end
+    if out.moving ~= nil then
+        out.moving = false
+    end
+    if out.isMoving ~= nil then
+        out.isMoving = false
+    end
+    if type(out.speed) == "number" then
+        out.speed = 0
+    end
+    return out
+end
+
 function AimCombat:zeroSpreadResult(shotResult)
     if type(shotResult) ~= "table" then
         return
@@ -110,21 +138,35 @@ function AimCombat:zeroSpreadResult(shotResult)
     end
 end
 
-function AimCombat:_maintainNoSpread()
-    local cfg = self.app.config.aim
-    if not cfg or not cfg.noSpread then
+function AimCombat:_hookSpreadCleanup()
+    if self._spreadHooksInstalled then
         return
     end
-    if type(getgc) ~= "function" then
-        if self.app.placeProfile._lastWeaponState then
-            self:zeroSpreadState(self.app.placeProfile._lastWeaponState)
-        end
+    local RS = self.app.services.ReplicatedStorage
+    local shared = RS:FindFirstChild("Shared")
+    local logic = shared and shared:FindFirstChild("Logic")
+    local cwsModule = logic and logic:FindFirstChild("ClientWeaponState")
+    if not cwsModule then
         return
     end
-    for _, v in ipairs(getgc(true)) do
-        if type(v) == "table" and rawget(v, "bloom") ~= nil and rawget(v, "localSeq") ~= nil then
-            self:zeroSpreadState(v)
+    local ok, CWS = pcall(require, cwsModule)
+    if not ok or type(CWS) ~= "table" or type(CWS.applyServerState) ~= "function" then
+        return
+    end
+    self._spreadHooksInstalled = true
+    local selfRef = self
+    local origApply = CWS.applyServerState
+    CWS.applyServerState = function(weaponState, ...)
+        local ret = origApply(weaponState, ...)
+        local cfg = selfRef.app.config.aim
+        if cfg and cfg.noSpread and weaponState then
+            selfRef:zeroSpreadState(weaponState)
         end
+        return ret
+    end
+    self._restoreSpreadHooks = function()
+        CWS.applyServerState = origApply
+        self._spreadHooksInstalled = false
     end
 end
 
@@ -205,20 +247,28 @@ function AimCombat:_predictModifier(weaponState, shotTime, flag1, look, flag2)
     if not cfg then
         return nil
     end
+    local outLook = look
     if cfg.noSpread then
         self:zeroSpreadState(weaponState)
+        outLook = zeroSpreadLook(look)
     end
     local aimPoint = nil
     if cfg.silent then
         aimPoint = self:_aimPoint()
     end
-    if not aimPoint then
-        return cfg.noSpread and { noSpread = true } or nil
+    if aimPoint then
+        local cam = workspace.CurrentCamera
+        local origin = cam and cam.CFrame.Position or weaponState and Vector3.zero
+        outLook = aimLookTable(outLook, aimPoint, origin)
+        if cfg.noSpread then
+            outLook = zeroSpreadLook(outLook)
+        end
+        return { look = outLook, noSpread = cfg.noSpread, aimPoint = aimPoint }
     end
-    local cam = workspace.CurrentCamera
-    local origin = cam and cam.CFrame.Position or weaponState and Vector3.zero
-    local newLook = aimLookTable(look, aimPoint, origin)
-    return { look = newLook, noSpread = cfg.noSpread, aimPoint = aimPoint }
+    if cfg.noSpread then
+        return { look = outLook, noSpread = true }
+    end
+    return nil
 end
 
 function AimCombat:_render(dt)
@@ -269,7 +319,6 @@ end
 
 function AimCombat:_heartbeat(dt)
     self:_spinTick(dt)
-    self:_maintainNoSpread()
     local cfg = self.app.config.aim
     if not cfg or not cfg.trigger then
         return
@@ -303,20 +352,18 @@ function AimCombat:start()
         self._predictMod = mod
         self._predictHandle = profile.addPredictModifier(mod)
     end
-    if cfg.aimbot or cfg.noSpread then
+    if cfg.aimbot then
         self._renderConn = self.app.services.RunService.RenderStepped:Connect(function(dt)
-            if cfg.aimbot then
-                self:_render(dt)
-            end
-            if cfg.noSpread then
-                self:_maintainNoSpread()
-            end
+            self:_render(dt)
         end)
     end
-    if cfg.trigger or cfg.silent or cfg.noSpread or cfg.spin then
+    if cfg.trigger or cfg.silent or cfg.spin then
         self._tickConn = self.app.services.RunService.Heartbeat:Connect(function(dt)
             self:_heartbeat(dt)
         end)
+    end
+    if cfg.noSpread then
+        self:_hookSpreadCleanup()
     end
     if profile.ensureWeaponHooks then
         profile.ensureWeaponHooks()
@@ -331,6 +378,10 @@ function AimCombat:stop()
     if self._tickConn then
         self._tickConn:Disconnect()
         self._tickConn = nil
+    end
+    if self._restoreSpreadHooks then
+        pcall(self._restoreSpreadHooks)
+        self._restoreSpreadHooks = nil
     end
     if self._predictHandle then
         pcall(function()
