@@ -119,6 +119,49 @@ function AimCombat:fovRadiusPx(fovDeg)
     return (cam.ViewportSize.Y * 0.5) * math.tan(af * 0.5) / math.tan(vf * 0.5)
 end
 
+function AimCombat:_screenCenter()
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return nil
+    end
+    return Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
+end
+
+function AimCombat:_centerScreenRay()
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return nil, nil
+    end
+    local center = self:_screenCenter()
+    local ray = cam:ViewportPointToRay(center.X, center.Y)
+    return ray.Origin, ray.Direction
+end
+
+function AimCombat:_playerFromHit(instance)
+    if not instance then
+        return nil, nil
+    end
+    local model = instance:FindFirstAncestorOfClass("Model")
+    if not model then
+        return nil, nil
+    end
+    if not model:FindFirstChildOfClass("Humanoid") then
+        return nil, nil
+    end
+    local plr = self.app.services.Players:GetPlayerFromCharacter(model)
+    return plr, model
+end
+
+function AimCombat:_triggerRaycastIgnore(localChar, cam)
+    local ignore = { localChar, cam }
+    if cam then
+        for _, child in ipairs(cam:GetChildren()) do
+            ignore[#ignore + 1] = child
+        end
+    end
+    return ignore
+end
+
 function AimCombat:_pickTarget(fovDeg, visibleOnly)
     local cfg = self.app.config.aim
     if not cfg then
@@ -172,33 +215,67 @@ function AimCombat:_bestTarget()
     return self:_pickTarget(cfg.aimbotFov or 90, cfg.aimVisibleOnly)
 end
 
-function AimCombat:_aimPoint()
+function AimCombat:_screenPxToPart(part, center)
+    local cam = workspace.CurrentCamera
+    if not cam or not part then
+        return nil
+    end
+    local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+    if not onScreen or sp.Z <= 0 then
+        return nil
+    end
+    return (Vector2.new(sp.X, sp.Y) - center).Magnitude
+end
+
+--- Crosshair (viewport center) trigger — not camera-look angle or silent target.
+function AimCombat:_triggerPoint()
     local cfg = self.app.config.aim
-    if cfg.silent then
-        return self:_silentTarget()
+    if not cfg then
+        return nil
     end
     local lp = self.app.localPlayer
     local cam = workspace.CurrentCamera
     if not cam or not lp or not lp.Character then
         return nil
     end
-    local fovRad = math.rad(cfg.triggerFov or 8)
-    local bestPos, bestAng = nil, math.huge
-    local look = cam.CFrame.LookVector
-    local origin = cam.CFrame.Position
+    local center = self:_screenCenter()
+    if not center then
+        return nil
+    end
+    local pxRadius = self:fovRadiusPx(cfg.triggerFov or 8)
+
+    local rayOrigin, rayDir = self:_centerScreenRay()
+    if rayOrigin and rayDir then
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = self:_triggerRaycastIgnore(lp.Character, cam)
+        params.IgnoreWater = true
+        local hit = workspace:Raycast(rayOrigin, rayDir.Unit * 2048, params)
+        if hit then
+            local plr, char = self:_playerFromHit(hit.Instance)
+            if plr and plr ~= lp and self.app.team:isEnemy(plr) and isLivingCharacter(char) then
+                local visOk = not cfg.triggerVisibleOnly
+                    or self.app.visibility.canSeeCharacter(lp.Character, char)
+                if visOk then
+                    local aimPart = partForName(char, cfg.aimPart or "Head")
+                    return (aimPart and aimPart.Position) or hit.Position
+                end
+            end
+        end
+    end
+
+    local bestPos, bestPx = nil, math.huge
     for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
         if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character and isLivingCharacter(plr.Character) then
             local part = partForName(plr.Character, cfg.aimPart or "Head")
             if part then
-                local partPos = part.Position
-                local dir = (partPos - origin).Unit
-                local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
-                if ang <= fovRad and ang < bestAng then
+                local pxDist = self:_screenPxToPart(part, center)
+                if pxDist and pxDist <= pxRadius and pxDist < bestPx then
                     local visOk = not cfg.triggerVisibleOnly
                         or self.app.visibility.canSeeCharacter(lp.Character, plr.Character)
                     if visOk then
-                        bestAng = ang
-                        bestPos = partPos
+                        bestPx = pxDist
+                        bestPos = part.Position
                     end
                 end
             end
@@ -337,7 +414,7 @@ function AimCombat:_heartbeat(dt)
     if not cfg or not cfg.trigger then
         return
     end
-    local aimPos = self:_aimPoint()
+    local aimPos = self:_triggerPoint()
     if not aimPos then
         return
     end
