@@ -101,10 +101,6 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = "ms",
     })
-    AimRight:AddToggle("NoSpread", {
-        Text = "No spread / bloom / recoil (client)",
-        Default = state.config.aim.noSpread,
-    })
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -257,7 +253,6 @@ function UI.build(ctx)
             aim.trigger = toggleVal("Triggerbot", aim.trigger)
             aim.triggerFov = optVal("TriggerFov", aim.triggerFov)
             aim.triggerVisibleOnly = toggleVal("TriggerVisibleOnly", aim.triggerVisibleOnly)
-            aim.noSpread = toggleVal("NoSpread", aim.noSpread)
             aim.spin = toggleVal("Spin", aim.spin)
             aim.spinSpeed = optVal("SpinSpeed", aim.spinSpeed)
             aim.triggerCooldown = (optVal("TriggerCooldown", (aim.triggerCooldown or 0.12) * 100) or 120) / 100
@@ -298,7 +293,6 @@ function UI.build(ctx)
         "DrawFov",
         "Triggerbot",
         "TriggerVisibleOnly",
-        "NoSpread",
         "Spin",
         "AuditEsp",
         "SkeletonEsp",

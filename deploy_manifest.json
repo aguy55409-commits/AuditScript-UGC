@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.9.2-nospread",
+  "version": "audit-0.10-silent",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -8,7 +8,7 @@
     "Config/PlaceProfile.lua",
     "Config/NetMap.lua",
     "Core/Services.lua",
-    "Core/SpreadUtil.lua",
+    "Core/SilentShot.lua",
     "Core/TeamUtil.lua",
     "Core/Visibility.lua",
     "Core/PlayerRig.lua",

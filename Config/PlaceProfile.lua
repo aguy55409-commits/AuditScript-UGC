@@ -64,11 +64,11 @@ local PlaceProfile = {
     _lastShotArgs = nil,
     _lastSilentPoint = nil,
     _lastShotDirection = nil,
-    spreadUtil = nil,
+    silentShot = nil,
 }
 
-function PlaceProfile.setSpreadUtil(module)
-    PlaceProfile.spreadUtil = module
+function PlaceProfile.setSilentShot(module)
+    PlaceProfile.silentShot = module
 end
 
 function PlaceProfile.getTeam(player)
@@ -128,26 +128,18 @@ function PlaceProfile._installNetHooks()
     Net.event = function(netId, ...)
         local args = { ... }
         if fireId and netId == fireId then
-            local spread = PlaceProfile.spreadUtil
-            if spread then
-                local cam = workspace.CurrentCamera
-                local aimPt = PlaceProfile._lastSilentPoint
-                if spread.configOn and spread.configOn() then
-                    spread.patchFireArgs(args)
-                    local shotDir = PlaceProfile._lastShotDirection
-                    if shotDir and typeof(shotDir) == "Vector3" then
-                        for i = 1, #args do
-                            if type(args[i]) == "table" then
-                                args[i].direction = shotDir
-                                args[i].dir = shotDir
-                            end
-                        end
-                    end
-                end
-                if aimPt and cam then
-                    for i = 1, #args do
-                        if type(args[i]) == "table" and spread.alignPayloadToAim then
-                            args[i] = spread.alignPayloadToAim(args[i], cam, aimPt)
+            local silent = PlaceProfile.silentShot
+            local cam = workspace.CurrentCamera
+            local aimPt = PlaceProfile._lastSilentPoint
+            local shotDir = PlaceProfile._lastShotDirection
+            if silent and cam then
+                for i = 1, #args do
+                    if type(args[i]) == "table" then
+                        if aimPt then
+                            args[i] = silent.alignPayloadToAim(args[i], cam, aimPt)
+                        elseif typeof(shotDir) == "Vector3" then
+                            args[i].direction = shotDir
+                            args[i].dir = shotDir
                         end
                     end
                 end
@@ -219,37 +211,17 @@ end
 
 function PlaceProfile.ensureWeaponHooks()
     PlaceProfile._installNetHooks()
-    local spread = PlaceProfile.spreadUtil
-    if spread and spread.installGameHooks then
-        spread.installGameHooks()
-    end
-    local audit = getgenv().BetaAudit
-    if spread and spread.configOn and spread.configOn() and spread.startMaintenance then
-        local rs = audit and audit.services and audit.services.RunService
-        if rs then
-            spread.startMaintenance(rs)
-        end
-    end
     if PlaceProfile._predictHooked then
         return
     end
     PlaceProfile._predictHooked = true
     local ClientWeaponState = gameModules().ClientWeaponState
     local origPredict = ClientWeaponState.predictShot
-    local origApply = ClientWeaponState.applyServerState
-
-    ClientWeaponState.applyServerState = function(weaponState, ...)
-        local result = origApply(weaponState, ...)
-        local spread = PlaceProfile.spreadUtil
-        if spread and spread.configOn() then
-            spread.zeroWeaponState(weaponState)
-        end
-        return result
-    end
 
     ClientWeaponState.predictShot = function(weaponState, shotTime, flag1, look, flag2, ...)
         local extraArgs = table.pack(...)
-        local spread = PlaceProfile.spreadUtil
+        local silent = PlaceProfile.silentShot
+        local cam = workspace.CurrentCamera
         PlaceProfile._lastWeaponState = weaponState
         PlaceProfile._lastShotArgs = {
             shotTime = shotTime,
@@ -258,13 +230,7 @@ function PlaceProfile.ensureWeaponHooks()
             flag2 = flag2,
         }
 
-        local noSpread = spread and spread.configOn()
-        local cam = workspace.CurrentCamera
-        if noSpread and spread then
-            spread.zeroWeaponState(weaponState)
-        end
-
-        local workLook = (noSpread and spread and spread.normalizeLook(look, cam)) or look
+        local workLook = silent and silent.normalizeLook(look, cam) or look
         local silentPoint = nil
         for _, mod in ipairs(PlaceProfile._predictModifiers) do
             local out = mod(weaponState, shotTime, flag1, workLook, flag2)
@@ -278,74 +244,50 @@ function PlaceProfile.ensureWeaponHooks()
             end
         end
 
-        PlaceProfile._lastSilentPoint = silentPoint
         if silentPoint and cam then
-            if spread and spread.lookFromCamera then
-                workLook = spread.lookFromCamera(workLook, cam, silentPoint)
+            PlaceProfile._lastSilentPoint = silentPoint
+            if silent then
+                workLook = silent.buildLookAtTarget(workLook, cam, silentPoint)
             else
                 local combat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
                 if combat and combat.aimLookTable then
                     workLook = combat.aimLookTable(workLook, silentPoint, cam.CFrame.Position)
                 end
             end
-            if spread then
-                spread.zeroWeaponState(weaponState)
-            end
-        elseif noSpread and spread then
-            workLook = spread.lookFromCamera(workLook, cam, nil)
-            spread.zeroWeaponState(weaponState)
-        end
-
-        local function fireOnce()
-            return origPredict(
-                weaponState,
-                shotTime,
-                flag1,
-                workLook,
-                flag2,
-                table.unpack(extraArgs, 1, extraArgs.n)
-            )
-        end
-
-        local shotResult
-        if noSpread and spread and spread.runShieldedShot then
-            shotResult = spread.runShieldedShot(fireOnce)
-        elseif (noSpread or silentPoint) and spread then
-            shotResult = spread.freezeMovement(fireOnce)
         else
-            shotResult = fireOnce()
+            PlaceProfile._lastSilentPoint = nil
         end
 
-        if cam and type(shotResult) == "table" and spread then
-            if noSpread or silentPoint then
-                spread.clampShotResult(shotResult, cam, silentPoint)
+        local shotResult = origPredict(
+            weaponState,
+            shotTime,
+            flag1,
+            workLook,
+            flag2,
+            table.unpack(extraArgs, 1, extraArgs.n)
+        )
+
+        if silentPoint and cam and type(shotResult) == "table" then
+            if silent then
+                silent.clampShotResult(shotResult, cam, silentPoint)
             end
-            if noSpread then
-                spread.zeroWeaponState(weaponState)
-                spread.zeroShotResult(shotResult)
-                if typeof(shotResult.direction) == "Vector3" then
-                    PlaceProfile._lastShotDirection = shotResult.direction
-                elseif typeof(shotResult.dir) == "Vector3" then
-                    PlaceProfile._lastShotDirection = shotResult.dir
-                end
+            local dir = shotResult.direction or shotResult.dir
+            if typeof(dir) == "Vector3" then
+                PlaceProfile._lastShotDirection = dir
             end
-        elseif silentPoint and cam and type(shotResult) == "table" then
-            local lv = (silentPoint - cam.CFrame.Position).Unit
-            shotResult.direction = lv
-            shotResult.dir = lv
         end
 
-        PlaceProfile._lastSilentPoint = nil
         task.defer(function()
+            PlaceProfile._lastSilentPoint = nil
             PlaceProfile._lastShotDirection = nil
         end)
+
         local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
         dispatchShot(origin, direction, extra)
         return shotResult
     end
     table.insert(PlaceProfile._disposables, function()
         ClientWeaponState.predictShot = origPredict
-        ClientWeaponState.applyServerState = origApply
         PlaceProfile._predictHooked = nil
     end)
 end
@@ -448,10 +390,6 @@ function PlaceProfile.fireTestShot(origin, direction)
 end
 
 function PlaceProfile.dispose()
-    local spread = PlaceProfile.spreadUtil
-    if spread and spread.stopMaintenance then
-        spread.stopMaintenance()
-    end
     for i = #PlaceProfile._disposables, 1, -1 do
         pcall(PlaceProfile._disposables[i])
     end

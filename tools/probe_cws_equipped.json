@@ -1,0 +1,4 @@
+{
+  "pid": "34288",
+  "source": "local RS = game:GetService(\"ReplicatedStorage\").Shared\nlocal CWS = require(RS.Logic.ClientWeaponState)\nlocal WC = nil\npcall(function() WC = require(RS.Config.WeaponConfig) end)\nprint(\"[EQ] equipped fn\", CWS.equipped ~= nil)\nlocal ok, eq = pcall(function() return CWS.equipped() end)\nprint(\"[EQ] equipped ok\", ok, typeof(eq))\nif type(eq)==\"table\" then\n  for k,v in pairs(eq) do print(\"  eq\", k, typeof(v), v) end\nelseif type(eq)==\"number\" then print(\" slot\", eq) end\nif WC and type(WC)==\"table\" then\n  local n=0\n  for k,v in pairs(WC) do n+=1 if n<15 then print(\" WC\", k, typeof(v)) end end\n  print(\" WC count\", n)\nend\nlocal ok2, summ = pcall(function() return require(RS.Logic.WeaponStats).summary(eq) end)\nprint(\" summary\", ok2, summ)\n"
+}

@@ -1,0 +1,4 @@
+{
+  "pid": "34288",
+  "source": "local cam = workspace.CurrentCamera\nprint(\"[VM] cam children:\")\nfor _, c in ipairs(cam:GetChildren()) do\n  print(\" \", c.Name, c.ClassName)\nend\nlocal lp = game.Players.LocalPlayer\nif lp.Character then\n  for _, d in ipairs(lp.Character:GetChildren()) do\n    if d:IsA(\"Model\") or d.Name:lower():find(\"weapon\") or d.Name:lower():find(\"arm\") then\n      print(\" char\", d.Name, d.ClassName)\n    end\n  end\nend\nlocal RS = game.ReplicatedStorage:FindFirstChild(\"Shared\")\nif RS then\n  local wp = RS.Logic:FindFirstChild(\"WeaponPresentation\")\n  if wp then\n    local m = require(wp)\n    print(\" WP keys\")\n    for k,v in pairs(m) do print(\"  \", k, typeof(v)) end\n  end\nend\n"
+}

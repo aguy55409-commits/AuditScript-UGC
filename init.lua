@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.9.2-nospread"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.10-silent"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -32,14 +32,14 @@ end
 
 local Config = import("Config/Default.lua")
 local PlaceProfile = import("Config/PlaceProfile.lua")
-local SpreadUtil = import("Core/SpreadUtil.lua")
+local SilentShot = import("Core/SilentShot.lua")
 local Services = import("Core/Services.lua")
 local TeamUtil = import("Core/TeamUtil.lua")
 local Visibility = import("Core/Visibility.lua")
 local PlayerRig = import("Core/PlayerRig.lua")
 local ReportLog = import("Core/ReportLog.lua")
 
-PlaceProfile.setSpreadUtil(SpreadUtil)
+PlaceProfile.setSilentShot(SilentShot)
 
 local AuditEsp = import("Features/AuditEsp.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
@@ -65,7 +65,7 @@ local state = {
     config = Config,
     services = Services,
     placeProfile = PlaceProfile,
-    spreadUtil = SpreadUtil,
+    silentShot = SilentShot,
     localPlayer = localPlayer,
     team = TeamUtil.new(Services, PlaceProfile, Config),
     visibility = Visibility,
@@ -99,17 +99,10 @@ local function applyFeatures()
         state.viewmodel:stop()
     end
     local a = Config.aim
-    if a
-        and (a.aimbot or a.silent or a.trigger or a.noSpread or a.spin)
-    then
+    if a and (a.aimbot or a.silent or a.trigger or a.spin) then
         state.aimCombat:start()
     else
         state.aimCombat:stop()
-    end
-    if a and a.noSpread and PlaceProfile.ensureWeaponHooks then
-        PlaceProfile.ensureWeaponHooks()
-    elseif SpreadUtil.stopMaintenance then
-        SpreadUtil.stopMaintenance()
     end
 end
 

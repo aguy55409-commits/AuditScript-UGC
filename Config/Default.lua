@@ -72,7 +72,6 @@ return {
         triggerFov = 6,
         triggerVisibleOnly = false,
         triggerCooldown = 0.12,
-        noSpread = false,
         spin = false,
         spinSpeed = 24,
     },

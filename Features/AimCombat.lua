@@ -256,33 +256,22 @@ end
 
 function AimCombat:_predictModifier(weaponState, shotTime, flag1, look, flag2)
     local cfg = self.app.config.aim
-    if not cfg then
+    if not cfg or not cfg.silent then
         return nil
     end
-    local spread = self.app.spreadUtil
+    local aimPoint = self:_silentTarget()
+    if not aimPoint then
+        return nil
+    end
+    local cam = workspace.CurrentCamera
+    local silent = self.app.silentShot
     local outLook = look
-    if cfg.noSpread and spread then
-        spread.zeroWeaponState(weaponState)
-        outLook = spread.zeroLook(look)
+    if silent and cam then
+        outLook = silent.buildLookAtTarget(look, cam, aimPoint)
+    elseif cam then
+        outLook = aimLookTable(look, aimPoint, cam.CFrame.Position)
     end
-    local aimPoint = nil
-    if cfg.silent then
-        aimPoint = self:_silentTarget()
-    end
-    if aimPoint then
-        local cam = workspace.CurrentCamera
-        local origin = cam and cam.CFrame.Position or Vector3.zero
-        if spread and spread.lookFromCamera then
-            outLook = spread.lookFromCamera(outLook, cam, aimPoint)
-        else
-            outLook = aimLookTable(outLook, aimPoint, origin)
-        end
-        return { look = outLook, aimPoint = aimPoint, redirectShot = true }
-    end
-    if cfg.noSpread then
-        return { look = outLook, noSpread = true }
-    end
-    return nil
+    return { look = outLook, aimPoint = aimPoint }
 end
 
 function AimCombat:_render(dt)
@@ -366,7 +355,7 @@ function AimCombat:start()
             self:_render(dt)
         end)
     end
-    if cfg.trigger or cfg.silent or cfg.spin or cfg.noSpread then
+    if cfg.trigger or cfg.silent or cfg.spin then
         self._tickConn = self.app.services.RunService.Heartbeat:Connect(function(dt)
             self:_heartbeat(dt)
         end)
