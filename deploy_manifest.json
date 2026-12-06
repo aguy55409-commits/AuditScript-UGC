@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.23.4",
+  "version": "audit-0.24.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -12,7 +12,6 @@
     "Core/AimUtil.lua",
     "Core/TargetSelect.lua",
     "Core/AimTargetCache.lua",
-    "Core/NoSpreadHook.lua",
     "Core/FireRateHook.lua",
     "Core/PierceRaycast.lua",
     "Core/CombatRemotes.lua",

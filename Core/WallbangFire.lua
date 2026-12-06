@@ -55,7 +55,7 @@ function WallbangFire.apply(payload, ctx)
         aimDir = aimDir.Unit
     end
 
-    local out = clonePayload(payload)
+    local out = payload
 
     if typeof(out.origin) == "Vector3" or out.weaponId ~= nil then
         for _, key in ipairs(ORIGIN_KEYS) do

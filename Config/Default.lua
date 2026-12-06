@@ -86,7 +86,6 @@ return {
         silentAim = false,
         silentAimFov = 120,
         silentVisibleOnly = false,
-        noSpread = false,
         aimPart = "Head",
         drawFov = false,
         spin = false,

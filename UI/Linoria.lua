@@ -81,12 +81,6 @@ function UI.build(ctx)
         Default = state.config.aim.silentVisibleOnly == true,
     })
 
-    local SpreadBox = Tabs.Aim:AddLeftGroupbox("Spread")
-    SpreadBox:AddToggle("NoSpread", {
-        Text = "No spread",
-        Default = state.config.aim.noSpread,
-    })
-
     local RecoilBox = Tabs.Aim:AddLeftGroupbox("Recoil")
     RecoilBox:AddToggle("RecoilPull", {
         Text = "Recoil pull (pulldown)",
@@ -391,7 +385,6 @@ function UI.build(ctx)
             aim.silentAim = toggleVal("SilentAim", aim.silentAim)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
-            aim.noSpread = toggleVal("NoSpread", aim.noSpread)
             aim.wallbang = toggleVal("Wallbang", aim.wallbang)
             aim.ragebot = toggleVal("Ragebot", aim.ragebot)
             aim.ragebotFov = optVal("RagebotFov", aim.ragebotFov or 110)
@@ -477,7 +470,6 @@ function UI.build(ctx)
         "Wallbang",
         "SilentAim",
         "SilentVisibleOnly",
-        "NoSpread",
         "Ragebot",
         "WalkSpeedBoost",
         "JumpBoost",

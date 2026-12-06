@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.23.4"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.24.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -56,7 +56,6 @@ local FirePayloadUtil = import("Core/FirePayloadUtil.lua")
 local AimTargetCache = import("Core/AimTargetCache.lua")
 local WallbangFire = import("Core/WallbangFire.lua")
 local TargetSelect = import("Core/TargetSelect.lua")
-local NoSpreadHook = import("Core/NoSpreadHook.lua")
 local MaterialPresets = import("Core/MaterialPresets.lua")
 
 PlaceProfile.setAimUtil(AimUtil)
@@ -112,7 +111,6 @@ local state = {
     wallbangFireModule = WallbangFire,
     hookUtil = HookUtil,
     targetSelect = TargetSelect,
-    noSpreadHook = NoSpreadHook,
     combatRemotes = CombatRemotes,
     firePayloadUtil = FirePayloadUtil,
     aimTargetCache = AimTargetCache,
@@ -218,13 +216,8 @@ local function applyFeatures()
     else
         state.ragebot:stop()
     end
-    if a and (a.silentAim or a.wallbang or a.noSpread or a.recoilPull or a.ragebot) then
+    if a and (a.silentAim or a.wallbang or a.recoilPull or a.ragebot) then
         pcall(PlaceProfile.ensureWeaponHooks)
-    end
-    if a and a.noSpread and not NoSpreadHook._installed then
-        pcall(NoSpreadHook.install)
-    elseif a and not a.noSpread and NoSpreadHook._installed then
-        pcall(NoSpreadHook.uninstall)
     end
     if PlaceProfile.syncNetEventHook then
         pcall(PlaceProfile.syncNetEventHook)
@@ -246,13 +239,13 @@ local function shutdown()
     state.wallbang:stop()
     state.silentAim:stop()
     state.ragebot:stop()
-    pcall(NoSpreadHook.uninstall)
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end
     getgenv().BetaAudit = nil
 end
 
+state.applyFeatures = applyFeatures
 state.ui = UI.build({
     state = state,
     onUnload = shutdown,

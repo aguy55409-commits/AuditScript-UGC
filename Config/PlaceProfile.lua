@@ -165,7 +165,7 @@ local function combatFirePatchOn()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true or cfg.noSpread == true
+    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true
 end
 
 function PlaceProfile.patchFirePayload(args)
@@ -191,10 +191,6 @@ function PlaceProfile.patchFirePayload(args)
         local rg = audit.ragebot
         if cfg.ragebot and not cfg.silentAim and rg and rg.prepareServerFire then
             payload = rg:prepareServerFire(payload) or payload
-        end
-        local ns = audit.noSpreadHook
-        if cfg.noSpread and ns and ns.straightenFirePayload then
-            payload = ns.straightenFirePayload(payload) or payload
         end
         args[i] = payload
     end
@@ -452,12 +448,6 @@ function PlaceProfile.ensureWeaponHooks()
             flag2 = flag2,
         }
 
-        local audit = getgenv().BetaAudit
-        local ns = audit and audit.noSpreadHook
-        if ns and ns.zeroWeaponBloom and audit.config and audit.config.aim and audit.config.aim.noSpread then
-            pcall(ns.zeroWeaponBloom, weaponState)
-        end
-
         -- Modifiers refresh Fire payload context only — never replace predictShot args (arg4 is WeaponConfig).
         pcall(function()
             for _, mod in ipairs(PlaceProfile._predictModifiers) do
@@ -492,16 +482,6 @@ function PlaceProfile.ensureWeaponHooks()
             )
         end
         local shotResult = shotOut
-        if audit and audit.config and audit.config.aim and audit.config.aim.noSpread then
-            pcall(function()
-                if ns and ns.zeroWeaponBloom then
-                    ns.zeroWeaponBloom(weaponState)
-                end
-                if type(shotResult) == "table" and shotResult.bloom ~= nil then
-                    shotResult.bloom = 0
-                end
-            end)
-        end
         pcall(function()
             local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
             queueDispatchShot(origin, direction, extra)

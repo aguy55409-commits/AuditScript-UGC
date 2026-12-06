@@ -68,7 +68,7 @@ function CombatRemotes.combatPatchEnabled()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true or cfg.noSpread == true
+    return cfg.wallbang == true or cfg.silentAim == true or cfg.ragebot == true
 end
 
 function CombatRemotes.hookNeeded()
@@ -107,10 +107,7 @@ function CombatRemotes.patchOutgoingArgs(args)
     local util = payloadUtil()
     local payloads = util and util.collectFromArgs and util.collectFromArgs(args) or nil
     if payloads and #payloads > 0 then
-        for _, payload in ipairs(payloads) do
-            local batch = { payload }
-            pp.patchFirePayload(batch)
-        end
+        pp.patchFirePayload(args)
         return
     end
     for i = 1, #args do
