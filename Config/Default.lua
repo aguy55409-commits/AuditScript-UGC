@@ -93,6 +93,10 @@ return {
         recoilPull = false,
         recoilPullStrength = 0.82,
         recoilPullSpeed = 22,
+        triggerbot = false,
+        triggerbotDelayMs = 120,
+        triggerbotVisibleOnly = true,
+        triggerbotActivation = "Always",
     },
     report = {
         autoStamp = true,

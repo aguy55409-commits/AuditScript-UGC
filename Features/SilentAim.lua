@@ -45,7 +45,8 @@ function SilentAim:pickTarget()
     local cache = self.app.aimTargetCache
     local opts = {
         fovDeg = cfg.silentAimFov or cfg.aimbotFov or 90,
-        visibleOnly = cfg.silentVisibleOnly,
+        visibleOnly = cfg.silentVisibleOnly == true,
+        useCameraRay = cfg.silentVisibleOnly == true,
         aimPart = cfg.aimPart,
     }
     if cache and cache.pick then
@@ -88,19 +89,19 @@ function SilentAim:prepareServerFire(payload)
     if not self:_enabled() or type(payload) ~= "table" then
         return payload
     end
-    local cache = self.app.aimTargetCache
-    if cache and cache.clear then
-        cache.clear()
-    end
     local _, pos = self:pickTarget()
+    if not pos and typeof(self._lastTargetPos) == "Vector3" then
+        pos = self._lastTargetPos
+    end
     local ctx = pos and self:buildFireContext(pos) or nil
     self:storePending(ctx)
-    if not ctx then
+    if not pos then
         return payload
     end
     local patch = self.app.fireAimPatch
+    local fallback = patch and patch.payloadOrigin and patch.payloadOrigin(payload, self:_shotOrigin())
     if patch and patch.applyToPayload then
-        patch.applyToPayload(payload, pos, ctx.origin)
+        patch.applyToPayload(payload, pos, fallback)
     end
     return payload
 end

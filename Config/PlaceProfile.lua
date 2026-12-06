@@ -551,7 +551,7 @@ function PlaceProfile.invokePredictShot()
         _, aimPos = silent:pickTarget()
     end
     if aimUtil and cam then
-        local baseLook = template and template.look
+        local baseLook = template and (template.look or template.weaponConfig)
         local look
         if typeof(aimPos) == "Vector3" and aimUtil.lookAtPosition then
             look = aimUtil.lookAtPosition(cam, aimPos, baseLook, audit)
@@ -590,8 +590,15 @@ function PlaceProfile.fireAt(worldPos)
         return false
     end
     local template = PlaceProfile._lastShotArgs
-    if not template or not hasLookFields(template.look) then
+    if not template then
         return false
+    end
+    local lookTemplate = template.look
+    if not hasLookFields(lookTemplate) and hasLookFields(template.weaponConfig) then
+        lookTemplate = template.weaponConfig
+    end
+    if not hasLookFields(lookTemplate) then
+        lookTemplate = nil
     end
     PlaceProfile.ensureWeaponHooks()
     local CWS = gameModules().ClientWeaponState
@@ -606,13 +613,17 @@ function PlaceProfile.fireAt(worldPos)
     local audit = getgenv().BetaAudit
     local aimUtil = PlaceProfile._aimUtil
     local look
-    if table.clone then
-        look = table.clone(template.look)
+    if lookTemplate then
+        if table.clone then
+            look = table.clone(lookTemplate)
+        else
+            look = {}
+            for k, v in pairs(lookTemplate) do
+                look[k] = v
+            end
+        end
     else
         look = {}
-        for k, v in pairs(template.look) do
-            look[k] = v
-        end
     end
     if aimUtil and aimUtil.patchLookAt then
         aimUtil.patchLookAt(cam, worldPos, look, audit)

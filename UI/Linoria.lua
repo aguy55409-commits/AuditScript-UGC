@@ -151,6 +151,28 @@ function UI.build(ctx)
         Suffix = "%",
     })
 
+    local TriggerBox = Tabs.Aim:AddRightGroupbox("Triggerbot")
+    TriggerBox:AddToggle("Triggerbot", {
+        Text = "Triggerbot (crosshair)",
+        Default = state.config.aim.triggerbot == true,
+    })
+    TriggerBox:AddSlider("TriggerbotDelay", {
+        Text = "Shot delay (ms)",
+        Default = state.config.aim.triggerbotDelayMs or 120,
+        Min = 40,
+        Max = 500,
+        Rounding = 0,
+    })
+    TriggerBox:AddToggle("TriggerbotVisibleOnly", {
+        Text = "Visible only",
+        Default = state.config.aim.triggerbotVisibleOnly ~= false,
+    })
+    TriggerBox:AddDropdown("TriggerbotActivation", {
+        Text = "Active when",
+        Default = state.config.aim.triggerbotActivation or "Always",
+        Values = { "Always", "Mouse2", "LeftShift", "LeftAlt", "E" },
+    })
+
     local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
     AimRight:AddToggle("Spin", {
         Text = "Spin",
@@ -366,6 +388,13 @@ function UI.build(ctx)
             aim.silentAim = toggleVal("SilentAim", aim.silentAim)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
+            aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
+            aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 120)
+            aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly ~= false)
+            local act = optVal("TriggerbotActivation", aim.triggerbotActivation or "Always")
+            if type(act) == "string" then
+                aim.triggerbotActivation = act
+            end
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -447,6 +476,8 @@ function UI.build(ctx)
         "RecoilPull",
         "SilentAim",
         "SilentVisibleOnly",
+        "Triggerbot",
+        "TriggerbotVisibleOnly",
         "WalkSpeedBoost",
         "JumpBoost",
         "ForceThirdPerson",
@@ -481,6 +512,9 @@ function UI.build(ctx)
             "SpinSpeed",
             "RecoilPullStrength",
             "RecoilPullSpeed",
+            "SilentAimFov",
+            "TriggerbotDelay",
+            "TriggerbotActivation",
             "WalkSpeed",
             "JumpPower",
             "ThirdPersonDistance",

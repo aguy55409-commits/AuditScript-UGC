@@ -30,10 +30,18 @@ local function isFirePayload(arg)
     if util and util.looksLikePayload then
         return util.looksLikePayload(arg)
     end
-    return type(arg) == "table"
-        and (type(arg.weaponId) == "string" or type(arg.weaponId) == "number")
-        and typeof(arg.origin) == "Vector3"
-        and typeof(arg.aimDir) == "Vector3"
+    return false
+end
+
+local function isFireRemote(self)
+    if not self then
+        return false
+    end
+    if typeof(self) == "Instance" and self:IsA("RemoteEvent") and self.Name == "Fire" then
+        return true
+    end
+    local direct = findFireRemote()
+    return direct ~= nil and self == direct
 end
 
 local function argsNeedFirePatch(args)
@@ -104,19 +112,7 @@ function CombatRemotes.patchOutgoingArgs(args)
     if not pp or not pp.patchFirePayload then
         return
     end
-    local util = payloadUtil()
-    local payloads = util and util.collectFromArgs and util.collectFromArgs(args) or nil
-    if payloads and #payloads > 0 then
-        pp.patchFirePayload(args)
-        return
-    end
-    for i = 1, #args do
-        if isFirePayload(args[i]) then
-            local batch = { args[i] }
-            pp.patchFirePayload(batch)
-            args[i] = batch[1]
-        end
-    end
+    pp.patchFirePayload(args)
 end
 
 local function dispatchFireArgs(args)
@@ -124,7 +120,6 @@ local function dispatchFireArgs(args)
     local profile = getgenv().BetaAudit and getgenv().BetaAudit.placeProfile
     if profile then
         profile._lastFireArgs = args
-        profile._pendingSilentAim = nil
     end
     for _, listener in ipairs(CombatRemotes._listeners) do
         pcall(listener, args)
@@ -197,7 +192,7 @@ local function installNetEventFireWrapper()
         local oldFs
         oldFs = hf(origFs, function(self, ...)
             local args = { ... }
-            if CombatRemotes.combatPatchEnabled() and argsNeedFirePatch(args) then
+            if CombatRemotes.combatPatchEnabled() then
                 dispatchFireArgs(args)
             end
             return oldFs(self, table.unpack(args))
@@ -211,16 +206,38 @@ local function installNetEventFireWrapper()
         end)
     end
 
-    Net.event = function(id, ...)
-        local remote = trueEvent(id, ...)
-        if isFireId(id) and remote then
-            wrapRemoteFireServer(remote)
+    local restoreEvent
+    if type(trueEvent) == "function" then
+        local _, restoreEv = hookClosure(trueEvent, function(old, id, ...)
+            local remote = old(id, ...)
+            if isFireId(id) and remote then
+                wrapRemoteFireServer(remote)
+            end
+            return remote
+        end)
+        restoreEvent = restoreEv
+    end
+    if not restoreEvent then
+        pcall(function()
+            Net.event = function(id, ...)
+                local remote = trueEvent(id, ...)
+                if isFireId(id) and remote then
+                    wrapRemoteFireServer(remote)
+                end
+                return remote
+            end
+        end)
+        restoreEvent = function()
+            pcall(function()
+                Net.event = trueEvent
+            end)
         end
-        return remote
     end
 
     CombatRemotes._netEventRestore = function()
-        Net.event = trueEvent
+        if restoreEvent then
+            pcall(restoreEvent)
+        end
         CombatRemotes._netEventRestore = nil
     end
     table.insert(CombatRemotes._restores, CombatRemotes._netEventRestore)
@@ -250,11 +267,10 @@ local function tryHookFireRemoteDirect()
     local oldFs
     oldFs = hf(remote.FireServer, function(self, ...)
         local args = { ... }
-        if self == remote or (self and self.Name == "Fire") or argsNeedFirePatch(args) then
+        if CombatRemotes.combatPatchEnabled() then
             dispatchFireArgs(args)
-            return oldFs(self, table.unpack(args))
         end
-        return oldFs(self, ...)
+        return oldFs(self, table.unpack(args))
     end)
     CombatRemotes._fireRemoteRestore = function()
         pcall(hf, remote.FireServer, oldFs)
@@ -301,7 +317,7 @@ function CombatRemotes.install()
         oldNc = hm(game, "__namecall", function(self, ...)
             if CombatRemotes.combatPatchEnabled() and gnm() == "FireServer" and self:IsA("RemoteEvent") then
                 local args = { ... }
-                if argsNeedFirePatch(args) or self.Name == "Fire" then
+                if isFireRemote(self) or argsNeedFirePatch(args) then
                     dispatchFireArgs(args)
                     return oldNc(self, table.unpack(args))
                 end
