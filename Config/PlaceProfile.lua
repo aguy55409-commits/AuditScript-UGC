@@ -63,6 +63,7 @@ local PlaceProfile = {
     _predictModifiers = {},
     _lastShotArgs = nil,
     _lastSilentPoint = nil,
+    _lastShotDirection = nil,
     spreadUtil = nil,
 }
 
@@ -133,6 +134,15 @@ function PlaceProfile._installNetHooks()
                 local aimPt = PlaceProfile._lastSilentPoint
                 if spread.configOn and spread.configOn() then
                     spread.patchFireArgs(args)
+                    local shotDir = PlaceProfile._lastShotDirection
+                    if shotDir and typeof(shotDir) == "Vector3" then
+                        for i = 1, #args do
+                            if type(args[i]) == "table" then
+                                args[i].direction = shotDir
+                                args[i].dir = shotDir
+                            end
+                        end
+                    end
                 end
                 if aimPt and cam then
                     for i = 1, #args do
@@ -249,11 +259,12 @@ function PlaceProfile.ensureWeaponHooks()
         }
 
         local noSpread = spread and spread.configOn()
-        if noSpread then
+        local cam = workspace.CurrentCamera
+        if noSpread and spread then
             spread.zeroWeaponState(weaponState)
         end
 
-        local workLook = look
+        local workLook = (noSpread and spread and spread.normalizeLook(look, cam)) or look
         local silentPoint = nil
         for _, mod in ipairs(PlaceProfile._predictModifiers) do
             local out = mod(weaponState, shotTime, flag1, workLook, flag2)
@@ -267,7 +278,6 @@ function PlaceProfile.ensureWeaponHooks()
             end
         end
 
-        local cam = workspace.CurrentCamera
         PlaceProfile._lastSilentPoint = silentPoint
         if silentPoint and cam then
             if spread and spread.lookFromCamera then
@@ -298,27 +308,37 @@ function PlaceProfile.ensureWeaponHooks()
         end
 
         local shotResult
-        if (noSpread or silentPoint) and spread then
+        if noSpread and spread and spread.runShieldedShot then
+            shotResult = spread.runShieldedShot(fireOnce)
+        elseif (noSpread or silentPoint) and spread then
             shotResult = spread.freezeMovement(fireOnce)
         else
             shotResult = fireOnce()
         end
 
-        if silentPoint and cam and type(shotResult) == "table" then
-            if spread and spread.clampShotResult then
+        if cam and type(shotResult) == "table" and spread then
+            if noSpread or silentPoint then
                 spread.clampShotResult(shotResult, cam, silentPoint)
-            else
-                local lv = (silentPoint - cam.CFrame.Position).Unit
-                shotResult.direction = lv
-                shotResult.dir = lv
             end
-        end
-        if noSpread and spread then
-            spread.zeroWeaponState(weaponState)
-            spread.zeroShotResult(shotResult)
+            if noSpread then
+                spread.zeroWeaponState(weaponState)
+                spread.zeroShotResult(shotResult)
+                if typeof(shotResult.direction) == "Vector3" then
+                    PlaceProfile._lastShotDirection = shotResult.direction
+                elseif typeof(shotResult.dir) == "Vector3" then
+                    PlaceProfile._lastShotDirection = shotResult.dir
+                end
+            end
+        elseif silentPoint and cam and type(shotResult) == "table" then
+            local lv = (silentPoint - cam.CFrame.Position).Unit
+            shotResult.direction = lv
+            shotResult.dir = lv
         end
 
         PlaceProfile._lastSilentPoint = nil
+        task.defer(function()
+            PlaceProfile._lastShotDirection = nil
+        end)
         local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
         dispatchShot(origin, direction, extra)
         return shotResult

@@ -263,6 +263,109 @@ function SpreadUtil.alignLookToCamera(look, cam, aimPoint)
     return SpreadUtil.lookFromCamera(look, cam, aimPoint)
 end
 
+function SpreadUtil.normalizeLook(look, cam)
+    if type(look) == "table" then
+        return look
+    end
+    if typeof(look) == "Vector3" then
+        return {
+            x = look.X,
+            y = look.Y,
+            z = look.Z,
+            forward = look,
+            direction = look,
+            dir = look,
+        }
+    end
+    if typeof(look) == "CFrame" then
+        local lv = look.LookVector
+        return {
+            x = lv.X,
+            y = lv.Y,
+            z = lv.Z,
+            cframe = look,
+            forward = lv,
+            direction = lv,
+        }
+    end
+    if cam then
+        local lv = cam.CFrame.LookVector
+        return { x = lv.X, y = lv.Y, z = lv.Z }
+    end
+    return {}
+end
+
+function SpreadUtil.discoverWeaponStates()
+    if not getgc then
+        return
+    end
+    local ok, items = pcall(getgc, true)
+    if not ok or type(items) ~= "table" then
+        return
+    end
+    for _, value in ipairs(items) do
+        if type(value) == "table" and rawget(value, "bloom") ~= nil and rawget(value, "localSeq") ~= nil then
+            SpreadUtil.trackState(value)
+        end
+    end
+end
+
+function SpreadUtil.runShieldedShot(fn)
+    if not SpreadUtil.configOn() then
+        return fn()
+    end
+    local oldRandom = math.random
+    math.random = function(...)
+        local argc = select("#", ...)
+        if argc == 0 then
+            return 0.5
+        end
+        return 0
+    end
+    local workspaceRef = workspace
+    local oldRaycast = workspaceRef.Raycast
+    workspaceRef.Raycast = function(origin, direction, ...)
+        if typeof(direction) == "Vector3" then
+            local cam = workspace.CurrentCamera
+            if cam then
+                local mag = direction.Magnitude
+                if mag < 0.001 then
+                    mag = 1024
+                end
+                direction = cam.CFrame.LookVector * mag
+            end
+        end
+        return oldRaycast(origin, direction, ...)
+    end
+    local oldRandomNew = Random and Random.new
+    if oldRandomNew then
+        Random.new = function(...)
+            local gen = oldRandomNew(...)
+            if type(gen) == "table" then
+                gen.NextNumber = function()
+                    return 0.5
+                end
+                gen.NextInteger = function()
+                    return 0
+                end
+            end
+            return gen
+        end
+    end
+    local ok, result = pcall(function()
+        return SpreadUtil.freezeMovement(fn)
+    end)
+    math.random = oldRandom
+    workspaceRef.Raycast = oldRaycast
+    if oldRandomNew then
+        Random.new = oldRandomNew
+    end
+    if ok then
+        return result
+    end
+    return nil
+end
+
 function SpreadUtil.clampShotResult(shotResult, cam, aimPoint)
     if type(shotResult) ~= "table" or not cam then
         return
@@ -289,10 +392,6 @@ function SpreadUtil.freezeMovement(fn)
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
     end
-    if hum then
-        saved.walk = hum.WalkSpeed
-        hum.WalkSpeed = 0
-    end
     local ok, result = pcall(fn)
     if root then
         if saved.vel then
@@ -301,9 +400,6 @@ function SpreadUtil.freezeMovement(fn)
         if saved.ang then
             root.AssemblyAngularVelocity = saved.ang
         end
-    end
-    if hum and saved.walk then
-        hum.WalkSpeed = saved.walk
     end
     if ok then
         return result
@@ -448,6 +544,10 @@ function SpreadUtil.startMaintenance(runService)
     SpreadUtil._maintConn = runService.Heartbeat:Connect(function()
         if not SpreadUtil.configOn() then
             return
+        end
+        if not SpreadUtil._statesDiscovered then
+            SpreadUtil.discoverWeaponStates()
+            SpreadUtil._statesDiscovered = true
         end
         local audit = getgenv().BetaAudit
         local ws = audit and audit.placeProfile and audit.placeProfile._lastWeaponState

@@ -14,6 +14,23 @@ local function partForName(character, name)
     return character:FindFirstChild("HumanoidRootPart")
 end
 
+local function isLivingCharacter(character)
+    if not character then
+        return false
+    end
+    local hum = character:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health <= 0 then
+        return false
+    end
+    local ok, state = pcall(function()
+        return hum:GetState()
+    end)
+    if ok and state == Enum.HumanoidStateType.Dead then
+        return false
+    end
+    return true
+end
+
 local function cloneLook(look)
     if type(look) ~= "table" then
         return {}
@@ -103,7 +120,7 @@ function AimCombat:_pickTarget(fovDeg, visibleOnly)
     local look = cam.CFrame.LookVector
     local origin = cam.CFrame.Position
     for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
-        if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character then
+        if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character and isLivingCharacter(plr.Character) then
             local part = partForName(plr.Character, cfg.aimPart or "Head")
             if part then
                 local pos = part.Position
@@ -156,7 +173,7 @@ function AimCombat:_aimPoint()
     local look = cam.CFrame.LookVector
     local origin = cam.CFrame.Position
     for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
-        if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character then
+        if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character and isLivingCharacter(plr.Character) then
             local part = partForName(plr.Character, cfg.aimPart or "Head")
             if part then
                 local partPos = part.Position
