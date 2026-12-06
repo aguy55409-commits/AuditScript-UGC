@@ -231,7 +231,7 @@ function PlaceProfile.vectorsFromShotPayload(payload)
     local cam = workspace.CurrentCamera
     local origin = payload.origin or payload.from or payload.start or payload.muzzle
     local direction = payload.direction or payload.dir or payload.velocity
-    local endPos = payload.end or payload.hitPos or payload.hit or payload.position
+    local endPos = payload["end"] or payload.hitPos or payload.hit or payload.position
     if typeof(endPos) == "Vector3" and typeof(origin) == "Vector3" then
         direction = endPos - origin
     end
