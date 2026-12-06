@@ -22,7 +22,10 @@ return {
     },
     tracers = {
         enabled = false,
-        duration = 0.35,
+        duration = 0.4,
+        length = 450,
+        thickness = 0.08,
+        lineThickness = 2,
         color = Color3.fromRGB(255, 220, 80),
     },
     skinAudit = {
@@ -36,17 +39,10 @@ return {
         nameFilter = "",
         maxLogLines = 200,
     },
-    viewmodel = {
+    weapon = {
         enabled = false,
-        offsetX = 0,
-        offsetY = 0,
-        offsetZ = 0,
-        rotPitch = 0,
-        rotYaw = 0,
-        rotRoll = 0,
-        scale = 1,
         transparency = 0,
-        hideArms = false,
+        material = "Neon",
     },
     combat = {
         visibleCheck = false,

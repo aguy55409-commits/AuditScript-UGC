@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.10.1-fix"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.11"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -44,7 +44,7 @@ PlaceProfile.setSilentShot(SilentShot)
 local AuditEsp = import("Features/AuditEsp.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
-local Viewmodel = import("Features/Viewmodel.lua")
+local WeaponStyle = import("Features/WeaponStyle.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -74,13 +74,21 @@ local state = {
     auditEsp = nil,
     tracers = nil,
     aimCombat = nil,
-    viewmodel = nil,
+    weaponStyle = nil,
 }
+
+if Config.viewmodel and not Config.weapon then
+    Config.weapon = {
+        enabled = Config.viewmodel.enabled,
+        transparency = Config.viewmodel.transparency or 0,
+        material = "Neon",
+    }
+end
 
 state.auditEsp = AuditEsp.new(state)
 state.tracers = TracerAudit.new(state)
 state.aimCombat = AimCombat.new(state)
-state.viewmodel = Viewmodel.new(state)
+state.weaponStyle = WeaponStyle.new(state)
 
 local function applyFeatures()
     if Config.visual.espEnabled then
@@ -93,10 +101,10 @@ local function applyFeatures()
     else
         state.tracers:stop()
     end
-    if Config.viewmodel and Config.viewmodel.enabled then
-        state.viewmodel:start()
+    if Config.weapon and Config.weapon.enabled then
+        state.weaponStyle:start()
     else
-        state.viewmodel:stop()
+        state.weaponStyle:stop()
     end
     local a = Config.aim
     if a and (a.aimbot or a.silent or a.trigger or a.spin) then
@@ -109,7 +117,7 @@ end
 local function shutdown()
     state.auditEsp:stop()
     state.tracers:stop()
-    state.viewmodel:stop()
+    state.weaponStyle:stop()
     state.aimCombat:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)

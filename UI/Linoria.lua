@@ -27,7 +27,6 @@ function UI.build(ctx)
     local Tabs = {
         Aim = Window:AddTab("Aim"),
         Visuals = Window:AddTab("Visuals"),
-        Viewmodel = Window:AddTab("Viewmodel"),
     }
 
     local AimBox = Tabs.Aim:AddLeftGroupbox("Aimbot")
@@ -148,78 +147,47 @@ function UI.build(ctx)
         Text = "Bullet tracers",
         Default = state.config.tracers.enabled,
     })
-
-    local VmBox = Tabs.Viewmodel:AddLeftGroupbox("Offsets")
-    VmBox:AddToggle("VmEnabled", {
-        Text = "Custom viewmodel",
-        Default = state.config.viewmodel.enabled,
+    WorldBox:AddSlider("TracerDuration", {
+        Text = "Tracer life",
+        Default = (state.config.tracers.duration or 0.4) * 100,
+        Min = 10,
+        Max = 120,
+        Rounding = 0,
+        Suffix = "cs",
     })
-    VmBox:AddSlider("VmOffsetX", {
-        Text = "Offset X",
-        Default = state.config.viewmodel.offsetX or 0,
-        Min = -3,
-        Max = 3,
-        Rounding = 2,
-    })
-    VmBox:AddSlider("VmOffsetY", {
-        Text = "Offset Y",
-        Default = state.config.viewmodel.offsetY or 0,
-        Min = -3,
-        Max = 3,
-        Rounding = 2,
-    })
-    VmBox:AddSlider("VmOffsetZ", {
-        Text = "Offset Z",
-        Default = state.config.viewmodel.offsetZ or 0,
-        Min = -3,
-        Max = 3,
-        Rounding = 2,
+    WorldBox:AddSlider("TracerLength", {
+        Text = "Tracer length",
+        Default = state.config.tracers.length or 450,
+        Min = 80,
+        Max = 900,
+        Rounding = 0,
+        Suffix = "st",
     })
 
-    local VmRot = Tabs.Viewmodel:AddRightGroupbox("Rotation & look")
-    VmRot:AddSlider("VmPitch", {
-        Text = "Pitch",
-        Default = state.config.viewmodel.rotPitch or 0,
-        Min = -45,
-        Max = 45,
-        Rounding = 0,
-        Suffix = "°",
+    local WeaponBox = Tabs.Visuals:AddRightGroupbox("Weapon")
+    WeaponBox:AddToggle("WeaponStyle", {
+        Text = "Weapon material / transparency",
+        Default = state.config.weapon.enabled,
     })
-    VmRot:AddSlider("VmYaw", {
-        Text = "Yaw",
-        Default = state.config.viewmodel.rotYaw or 0,
-        Min = -45,
-        Max = 45,
-        Rounding = 0,
-        Suffix = "°",
+    WeaponBox:AddDropdown("WeaponMaterial", {
+        Text = "Material",
+        Default = state.config.weapon.material or "Neon",
+        Values = {
+            "Default",
+            "Neon",
+            "Glass",
+            "ForceField",
+            "SmoothPlastic",
+            "Metal",
+        },
     })
-    VmRot:AddSlider("VmRoll", {
-        Text = "Roll",
-        Default = state.config.viewmodel.rotRoll or 0,
-        Min = -45,
-        Max = 45,
-        Rounding = 0,
-        Suffix = "°",
-    })
-    VmRot:AddSlider("VmScale", {
-        Text = "Scale",
-        Default = (state.config.viewmodel.scale or 1) * 100,
-        Min = 50,
-        Max = 200,
-        Rounding = 0,
-        Suffix = "%",
-    })
-    VmRot:AddSlider("VmTransparency", {
+    WeaponBox:AddSlider("WeaponTransparency", {
         Text = "Transparency",
-        Default = (state.config.viewmodel.transparency or 0) * 100,
+        Default = (state.config.weapon.transparency or 0) * 100,
         Min = 0,
         Max = 100,
         Rounding = 0,
         Suffix = "%",
-    })
-    VmRot:AddToggle("VmHideArms", {
-        Text = "Hide arms",
-        Default = state.config.viewmodel.hideArms,
     })
 
     local function toggleVal(name, default)
@@ -265,19 +233,15 @@ function UI.build(ctx)
         c.visual.espEnabled = toggleVal("AuditEsp", c.visual.espEnabled)
         c.visual.skeleton = toggleVal("SkeletonEsp", c.visual.skeleton)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
-        c.tracers.enabled = toggleVal("Tracers", c.tracers.enabled)
-        local vm = c.viewmodel
-        if vm then
-            vm.enabled = toggleVal("VmEnabled", vm.enabled)
-            vm.offsetX = optVal("VmOffsetX", vm.offsetX)
-            vm.offsetY = optVal("VmOffsetY", vm.offsetY)
-            vm.offsetZ = optVal("VmOffsetZ", vm.offsetZ)
-            vm.rotPitch = optVal("VmPitch", vm.rotPitch)
-            vm.rotYaw = optVal("VmYaw", vm.rotYaw)
-            vm.rotRoll = optVal("VmRoll", vm.rotRoll)
-            vm.scale = (optVal("VmScale", (vm.scale or 1) * 100) or 100) / 100
-            vm.transparency = (optVal("VmTransparency", (vm.transparency or 0) * 100) or 0) / 100
-            vm.hideArms = toggleVal("VmHideArms", vm.hideArms)
+        local tr = c.tracers
+        tr.enabled = toggleVal("Tracers", tr.enabled)
+        tr.duration = (optVal("TracerDuration", (tr.duration or 0.4) * 100) or 40) / 100
+        tr.length = optVal("TracerLength", tr.length or 450)
+        local wpn = c.weapon
+        if wpn then
+            wpn.enabled = toggleVal("WeaponStyle", wpn.enabled)
+            wpn.material = optVal("WeaponMaterial", wpn.material or "Neon")
+            wpn.transparency = (optVal("WeaponTransparency", (wpn.transparency or 0) * 100) or 0) / 100
         end
 
         if applyFeatures then
@@ -299,8 +263,7 @@ function UI.build(ctx)
         "HeadDot",
         "TeamCheckVis",
         "Tracers",
-        "VmEnabled",
-        "VmHideArms",
+        "WeaponStyle",
     }
     local T = rawget(_G, "Toggles") or Toggles
     if T then
@@ -320,14 +283,10 @@ function UI.build(ctx)
             "TriggerCooldown",
             "AimPart",
             "SpinSpeed",
-            "VmOffsetX",
-            "VmOffsetY",
-            "VmOffsetZ",
-            "VmPitch",
-            "VmYaw",
-            "VmRoll",
-            "VmScale",
-            "VmTransparency",
+            "TracerDuration",
+            "TracerLength",
+            "WeaponMaterial",
+            "WeaponTransparency",
         }) do
             if O[name] then
                 O[name]:OnChanged(syncAll)

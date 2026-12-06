@@ -124,6 +124,7 @@ function PlaceProfile._installNetHooks()
     local mods = gameModules()
     local Net = mods.Net
     local fireId = idFor("Fire")
+    PlaceProfile._fireNetId = fireId
     local pscId = idFor("PlayerStateChanged")
     local oldEvent = Net.event
     Net.event = function(netId, ...)
@@ -167,6 +168,11 @@ function PlaceProfile._installNetHooks()
     end
 end
 
+function PlaceProfile.fireNetId()
+    PlaceProfile._installNetHooks()
+    return PlaceProfile._fireNetId
+end
+
 function PlaceProfile.addNetEventListener(callback)
     PlaceProfile._installNetHooks()
     table.insert(PlaceProfile._netListeners, callback)
@@ -184,6 +190,20 @@ local function dispatchShot(origin, direction, extra)
     end
 end
 
+local function directionFromLook(look)
+    if type(look) ~= "table" then
+        return nil
+    end
+    local d = look.direction or look.dir or look.forward or look.look
+    if typeof(d) == "Vector3" then
+        return d
+    end
+    if type(look.x) == "number" then
+        return Vector3.new(look.x, look.y or 0, look.z or 0)
+    end
+    return nil
+end
+
 local function shotVectorsFromState(_weaponState, shotResult)
     local cam = workspace.CurrentCamera
     local origin = cam and cam.CFrame.Position or Vector3.zero
@@ -197,6 +217,10 @@ local function shotVectorsFromState(_weaponState, shotResult)
         elseif shotResult.dir then
             direction = shotResult.dir
         end
+    end
+    local fromLook = directionFromLook(PlaceProfile._lastWorkLook)
+    if fromLook then
+        direction = fromLook
     end
     return origin, direction, shotResult
 end
