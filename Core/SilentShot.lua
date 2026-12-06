@@ -27,11 +27,23 @@ local function keySkip(k)
     return SKIP_COPY[string.lower(k)] == true
 end
 
+function SilentShot.resolveShotOrigin(cam)
+    local audit = getgenv and getgenv().BetaAudit
+    local util = audit and audit.viewmodelUtil
+    if util and util.muzzlePosition then
+        local muzzle = util.muzzlePosition(cam)
+        if typeof(muzzle) == "Vector3" then
+            return muzzle
+        end
+    end
+    return cam and cam.CFrame.Position
+end
+
 function SilentShot.aimUnitVector(cam, aimPoint, origin)
     if not cam and not origin then
         return Vector3.new(0, 0, -1)
     end
-    local from = origin or (cam and cam.CFrame.Position)
+    local from = origin or SilentShot.resolveShotOrigin(cam)
     if aimPoint and from then
         local delta = aimPoint - from
         if delta.Magnitude > 0.05 then

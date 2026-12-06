@@ -23,6 +23,8 @@ local PlaceProfile = {
     _lastWorkLook = nil,
     silentShot = nil,
     _hookUtil = nil,
+    _inNetEvent = false,
+    _netHooked = nil,
 }
 
 local function auditRequire(moduleScript)
@@ -53,16 +55,19 @@ local function gameModules()
 end
 
 local function ensureNetIds()
-    if PlaceProfile._netIds then
-        return PlaceProfile._netIds
+    if not PlaceProfile._netIds then
+        local ids = {}
+        for id, name in pairs(gameModules().NetNames) do
+            ids[name] = id
+        end
+        PlaceProfile._netIds = ids
+        PlaceProfile.netIds = ids
     end
-    local ids = {}
-    for id, name in pairs(gameModules().NetNames) do
-        ids[name] = id
+    if PlaceProfile._fireNetId == nil then
+        PlaceProfile._fireNetId = PlaceProfile._netIds.Fire
+        PlaceProfile._shotFxNetId = PlaceProfile._netIds.ShotFx
     end
-    PlaceProfile._netIds = ids
-    PlaceProfile.netIds = ids
-    return ids
+    return PlaceProfile._netIds
 end
 
 local function idFor(name)
@@ -140,12 +145,130 @@ local function captureAuditOrig()
     return g.AUDIT_ORIG
 end
 
-local function ensureNetIds()
-    if PlaceProfile._fireNetId ~= nil then
+local function captureAuditOrigNetEvent()
+    local g = getgenv()
+    g.AUDIT_ORIG = g.AUDIT_ORIG or {}
+    local net = gameModules().Net
+    if type(g.AUDIT_ORIG.netEvent) ~= "function" then
+        g.AUDIT_ORIG.netEvent = net.event
+    elseif net.event ~= g.AUDIT_ORIG.netEvent then
+        net.event = g.AUDIT_ORIG.netEvent
+    end
+    return g.AUDIT_ORIG.netEvent
+end
+
+local function silentAimActive()
+    local audit = getgenv().BetaAudit
+    return audit
+        and audit.config
+        and audit.config.aim
+        and audit.config.aim.silent == true
+end
+
+local function netHookNeeded()
+    if silentAimActive() then
+        return true
+    end
+    for _, listener in ipairs(PlaceProfile._netListeners) do
+        if listener then
+            return true
+        end
+    end
+    return false
+end
+
+local function resolveSilentAimPoint()
+    if PlaceProfile._lastSilentPoint then
+        return PlaceProfile._lastSilentPoint
+    end
+    local audit = getgenv().BetaAudit
+    local combat = audit and audit.aimCombat
+    if combat and combat.getSilentAimPoint then
+        return combat:getSilentAimPoint()
+    end
+    return nil
+end
+
+function PlaceProfile.releaseNetEventHook()
+    if not PlaceProfile._netHooked then
         return
     end
-    PlaceProfile._fireNetId = idFor("Fire")
-    PlaceProfile._shotFxNetId = idFor("ShotFx")
+    pcall(function()
+        local net = gameModules().Net
+        local g = getgenv()
+        local o = g.AUDIT_ORIG
+        if type(o) == "table" and type(o.netEvent) == "function" then
+            net.event = o.netEvent
+        end
+    end)
+    PlaceProfile._netHooked = nil
+    PlaceProfile._inNetEvent = false
+end
+
+function PlaceProfile.ensureNetEventHook()
+    if PlaceProfile._netHooked then
+        return
+    end
+    if not netHookNeeded() then
+        return
+    end
+    ensureNetIds()
+    local trueNetEvent = captureAuditOrigNetEvent()
+    if type(trueNetEvent) ~= "function" then
+        return
+    end
+    local fireId = PlaceProfile._fireNetId
+    local Net = gameModules().Net
+    local _, restoreEvent = hookReplace(Net, "event", trueNetEvent, function(oldEvent, netId, ...)
+        if PlaceProfile._inNetEvent then
+            return oldEvent(netId, ...)
+        end
+        PlaceProfile._inNetEvent = true
+        local args = { ... }
+        if netIdEqual(netId, fireId) then
+            local silent = PlaceProfile.silentShot
+            local cam = workspace.CurrentCamera
+            local aimPt = resolveSilentAimPoint()
+            local workLook = PlaceProfile._lastWorkLook
+            local shotOrigin = silent and silent.resolveShotOrigin and silent.resolveShotOrigin(cam) or nil
+            if silent and cam and aimPt then
+                for i = 1, #args do
+                    if type(args[i]) == "table" then
+                        args[i] = silent.mergeFirePayload(args[i], workLook, cam, aimPt, shotOrigin)
+                    end
+                end
+            end
+            PlaceProfile._lastFireArgs = args
+        end
+        for _, listener in ipairs(PlaceProfile._netListeners) do
+            pcall(listener, netId, table.unpack(args))
+        end
+        local ok, result = pcall(function()
+            return oldEvent(netId, table.unpack(args))
+        end)
+        PlaceProfile._inNetEvent = false
+        if ok then
+            return result
+        end
+        warn("[Audit] Net.event forward failed:", result)
+        return nil
+    end)
+    if restoreEvent then
+        PlaceProfile._netHooked = true
+        table.insert(PlaceProfile._disposables, function()
+            if PlaceProfile._netHooked then
+                PlaceProfile.releaseNetEventHook()
+            end
+        end)
+    end
+end
+
+function PlaceProfile.syncNetEventHook()
+    if netHookNeeded() then
+        PlaceProfile.ensureNetEventHook()
+    else
+        PlaceProfile.releaseNetEventHook()
+    end
 end
 
 local function hookReplace(owner, key, trueOrig, handler)
@@ -235,10 +358,12 @@ end
 
 function PlaceProfile.addNetEventListener(callback)
     table.insert(PlaceProfile._netListeners, callback)
+    PlaceProfile.syncNetEventHook()
     local idx = #PlaceProfile._netListeners
     return {
         Disconnect = function()
             PlaceProfile._netListeners[idx] = nil
+            PlaceProfile.syncNetEventHook()
         end,
     }
 end
@@ -391,7 +516,8 @@ function PlaceProfile.ensureWeaponHooks()
             if silentPoint and cam then
                 PlaceProfile._lastSilentPoint = silentPoint
                 if silent then
-                    workLook = silent.buildLookAtTarget(workLook, cam, silentPoint)
+                    local shotOrigin = silent.resolveShotOrigin and silent.resolveShotOrigin(cam)
+                    workLook = silent.buildLookAtTarget(workLook, cam, silentPoint, shotOrigin)
                 else
                     local combat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
                     if combat and combat.aimLookTable then
@@ -479,7 +605,8 @@ function PlaceProfile.fireWeaponAt(worldPos)
     local flag2 = template and template.flag2 or false
     local silent = PlaceProfile.silentShot
     local baseLook = template and template.look or {}
-    local look = silent and silent.buildLookAtTarget(baseLook, cam, worldPos, origin) or baseLook
+    local shotOrigin = silent and silent.resolveShotOrigin and silent.resolveShotOrigin(cam) or origin
+    local look = silent and silent.buildLookAtTarget(baseLook, cam, worldPos, shotOrigin) or baseLook
     local AimCombat = nil
     pcall(function()
         AimCombat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
@@ -559,6 +686,7 @@ function PlaceProfile.dispose()
     PlaceProfile._predictModifiers = {}
     PlaceProfile._inPredictShot = false
     PlaceProfile._dispatchingShot = false
+    PlaceProfile.releaseNetEventHook()
     PlaceProfile.forceRestoreGameHooks()
 end
 

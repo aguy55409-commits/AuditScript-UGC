@@ -350,7 +350,7 @@ function AimCombat:_predictModifier(weaponState, shotTime, flag1, look, flag2)
     if not cfg or not cfg.silent then
         return nil
     end
-    local aimPoint = self:_silentTarget()
+    local aimPoint = self._activeSilentPoint or self:_silentTarget()
     if not aimPoint then
         return nil
     end
@@ -358,7 +358,8 @@ function AimCombat:_predictModifier(weaponState, shotTime, flag1, look, flag2)
     local silent = self.app.silentShot
     local outLook = look
     if silent and cam then
-        outLook = silent.buildLookAtTarget(look, cam, aimPoint)
+        local origin = silent.resolveShotOrigin and silent.resolveShotOrigin(cam)
+        outLook = silent.buildLookAtTarget(look, cam, aimPoint, origin)
     elseif cam then
         outLook = aimLookTable(look, aimPoint, cam.CFrame.Position)
     end
@@ -459,6 +460,9 @@ function AimCombat:start()
     if profile.ensureWeaponHooks then
         profile.ensureWeaponHooks()
     end
+    if profile.syncNetEventHook then
+        profile.syncNetEventHook()
+    end
 end
 
 function AimCombat:stop()
@@ -478,6 +482,11 @@ function AimCombat:stop()
         self._predictHandle = nil
     end
     self._spinYaw = nil
+    self._activeSilentPoint = nil
+    local profile = self.app.placeProfile
+    if profile and profile.syncNetEventHook then
+        profile.syncNetEventHook()
+    end
 end
 
 AimCombat.aimLookTable = aimLookTable
