@@ -17,6 +17,15 @@ local SPREAD_FN = {
     drift = true,
     sway = true,
     stab = true,
+    recoil = true,
+    kick = true,
+    accur = true,
+    angle = true,
+    cone = true,
+    offset = true,
+    move = true,
+    sample = true,
+    ray = true,
 }
 
 local SKIP_FN = {
@@ -94,6 +103,27 @@ local function zeroWeaponArg(args, n)
     end
 end
 
+local function cameraLook()
+    local spread = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
+    if spread and spread.cameraLook then
+        return spread.cameraLook()
+    end
+    local cam = workspace.CurrentCamera
+    if cam then
+        return cam.CFrame.LookVector.Unit
+    end
+    return Vector3.new(0, 0, -1)
+end
+
+local function fnReturnsDirection(name)
+    local lk = string.lower(name)
+    return string.find(lk, "sample", 1, true)
+        or string.find(lk, "ray", 1, true)
+        or string.find(lk, "direction", 1, true)
+        or string.find(lk, "forward", 1, true)
+        or string.find(lk, "aim", 1, true)
+end
+
 local function wrapSpreadFunction(owner, name, orig, hookUtil)
     if type(orig) ~= "function" then
         return nil
@@ -113,9 +143,13 @@ local function wrapSpreadFunction(owner, name, orig, hookUtil)
             end
             return oldFn(...)
         end
+        local aimDir = cameraLook()
+        local dirFn = fnReturnsDirection(name)
         for i = 2, results.n do
             local v = results[i]
-            if type(v) == "number" then
+            if dirFn and typeof(v) == "Vector3" then
+                results[i] = aimDir
+            elseif type(v) == "number" then
                 results[i] = 0
             elseif type(v) == "table" then
                 scrubSpreadTable(v, 0)

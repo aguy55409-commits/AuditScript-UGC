@@ -22,6 +22,15 @@ local LOOK_PENALTY = {
     sway = true,
 }
 
+local DIRECTION_PAYLOAD_KEYS = {
+    "direction",
+    "dir",
+    "forward",
+    "look",
+    "aim",
+    "velocity",
+}
+
 function SpreadUtil.configOn()
     local audit = getgenv().BetaAudit
     return audit and audit.config and audit.config.aim and audit.config.aim.noSpread == true
@@ -111,6 +120,60 @@ function SpreadUtil.flattenLook(look, cam)
     return look
 end
 
+function SpreadUtil.shieldedCall(fn, ...)
+    if not SpreadUtil.configOn() or type(fn) ~= "function" then
+        return fn(...)
+    end
+    local argc = select("#", ...)
+    local args = table.pack(...)
+    local saved = {
+        random = math.random,
+        randomseed = math.randomseed,
+    }
+    math.random = function(a, b)
+        if a == nil and b == nil then
+            return 0.5
+        end
+        if b == nil then
+            return 0
+        end
+        return a
+    end
+    math.randomseed = function() end
+    local ok, r1, r2, r3, r4 = pcall(function()
+        return fn(table.unpack(args, 1, argc))
+    end)
+    math.random = saved.random
+    math.randomseed = saved.randomseed
+    if not ok then
+        error(r1)
+    end
+    return r1, r2, r3, r4
+end
+
+function SpreadUtil.patchFirePayload(payload)
+    if not SpreadUtil.configOn() or type(payload) ~= "table" then
+        return
+    end
+    local lv = SpreadUtil.cameraLook()
+    for _, key in ipairs(DIRECTION_PAYLOAD_KEYS) do
+        if typeof(payload[key]) == "Vector3" then
+            payload[key] = lv
+        end
+    end
+    if type(payload.x) == "number" and type(payload.y) == "number" and type(payload.z) == "number" then
+        payload.x, payload.y, payload.z = lv.X, lv.Y, lv.Z
+    end
+    if type(payload.lookX) == "number" then
+        payload.lookX, payload.lookY, payload.lookZ = lv.X, lv.Y, lv.Z
+    end
+    for k, v in pairs(payload) do
+        if type(k) == "string" and LOOK_PENALTY[string.lower(k)] and type(v) == "number" then
+            payload[k] = 0
+        end
+    end
+end
+
 function SpreadUtil.applyPreShot(weaponState, look)
     if not SpreadUtil.configOn() then
         return look
@@ -125,6 +188,7 @@ function SpreadUtil.applyPostShot(weaponState, shotResult)
         return shotResult
     end
     SpreadUtil.zeroWeaponState(weaponState)
+    local lv = SpreadUtil.cameraLook()
     if type(shotResult) == "table" then
         for k, v in pairs(shotResult) do
             if type(k) == "string" and LOOK_PENALTY[string.lower(k)] and type(v) == "number" then
@@ -132,16 +196,27 @@ function SpreadUtil.applyPostShot(weaponState, shotResult)
             end
         end
         if typeof(shotResult.direction) == "Vector3" then
-            shotResult.direction = SpreadUtil.cameraLook()
+            shotResult.direction = lv
         end
         if typeof(shotResult.dir) == "Vector3" then
-            shotResult.dir = SpreadUtil.cameraLook()
+            shotResult.dir = lv
         end
         if type(shotResult.after) == "table" then
             SpreadUtil.zeroWeaponState(shotResult.after)
         end
     end
+    SpreadUtil.zeroWeaponState(weaponState)
     return shotResult
+end
+
+function SpreadUtil.maintainBloom(profile)
+    if not SpreadUtil.configOn() or not profile then
+        return
+    end
+    local ws = profile._lastWeaponState
+    if ws then
+        SpreadUtil.zeroWeaponState(ws)
+    end
 end
 
 function SpreadUtil.ensureWeaponStatsHooks(app)
@@ -156,12 +231,12 @@ function SpreadUtil.ensureWeaponStatsHooks(app)
     if not WeaponStatsHook then
         return
     end
-    local hooked = WeaponStatsHook.install({
+    WeaponStatsHook.install({
         placeProfile = app and app.placeProfile,
         hookUtil = app and app.hookUtil,
         spreadUtil = SpreadUtil,
     })
-    SpreadUtil._wsHookReady = type(hooked) == "table" and #hooked > 0
+    SpreadUtil._wsHookReady = true
 end
 
 function SpreadUtil.releaseWeaponStatsHooks()

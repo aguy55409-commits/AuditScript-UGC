@@ -1,73 +1,28 @@
 local WeaponStyle = {}
 WeaponStyle.__index = WeaponStyle
 
-local RENDER_STEP = "AuditWeaponStyle"
-
+local RENDER_STEP = "AuditWeaponMaterial"
 
 function WeaponStyle.new(app)
     return setmetatable({
         app = app,
         _renderBound = false,
-        _viewmodelUtil = nil,
     }, WeaponStyle)
 end
 
-function WeaponStyle:_vmUtil()
-    if self._viewmodelUtil then
-        return self._viewmodelUtil
-    end
-    local audit = getgenv().BetaAudit
-    if audit and audit.viewmodelUtil then
-        self._viewmodelUtil = audit.viewmodelUtil
-        return self._viewmodelUtil
-    end
-    return nil
-end
-
 function WeaponStyle:_weaponParts()
-    local util = self:_vmUtil()
+    local util = self.app.viewmodelUtil
     if util and util.weaponParts then
         return util.weaponParts(workspace.CurrentCamera)
     end
     return {}
 end
 
-function WeaponStyle:_gameRequire(modScript)
-    if not modScript then
-        return nil
-    end
-    local req = (getgenv and getgenv().AUDIT_REQUIRE)
-        or require
-        or (getrenv and getrenv().require)
-    if not req then
-        return nil
-    end
-    local ok, mod = pcall(req, modScript)
-    if ok then
-        return mod
-    end
-    return nil
-end
-
-function WeaponStyle:_weaponPresentation()
-    local rs = game:GetService("ReplicatedStorage")
-    local shared = rs:FindFirstChild("Shared")
-    local logic = shared and shared:FindFirstChild("Logic")
-    local mod = logic and logic:FindFirstChild("WeaponPresentation")
-    return self:_gameRequire(mod)
-end
-
 function WeaponStyle:_rememberBase(part)
-    if part:GetAttribute("AuditBaseTrans") == nil then
-        part:SetAttribute("AuditBaseTrans", part.Transparency)
-    end
-    if part:GetAttribute("AuditBaseLTM") == nil then
-        part:SetAttribute("AuditBaseLTM", part.LocalTransparencyModifier)
-    end
     if part:GetAttribute("AuditBaseMaterial") == nil then
         part:SetAttribute("AuditBaseMaterial", part.Material.Name)
     end
-    if part:GetAttribute("AuditBaseColor") == nil then
+    if part:GetAttribute("AuditBaseColorR") == nil then
         part:SetAttribute("AuditBaseColorR", part.Color.R)
         part:SetAttribute("AuditBaseColorG", part.Color.G)
         part:SetAttribute("AuditBaseColorB", part.Color.B)
@@ -79,14 +34,6 @@ function WeaponStyle:_rememberBase(part)
 end
 
 function WeaponStyle:_restorePart(part)
-    local baseT = part:GetAttribute("AuditBaseTrans")
-    if type(baseT) == "number" then
-        part.Transparency = baseT
-    end
-    local baseLtm = part:GetAttribute("AuditBaseLTM")
-    if type(baseLtm) == "number" then
-        part.LocalTransparencyModifier = baseLtm
-    end
     local baseM = part:GetAttribute("AuditBaseMaterial")
     if type(baseM) == "string" and Enum.Material[baseM] then
         part.Material = Enum.Material[baseM]
@@ -111,57 +58,29 @@ function WeaponStyle:_applySurface(part, matName)
 end
 
 function WeaponStyle:_apply(cfg)
-    if not cfg then
-        return
-    end
-    local ok, err = pcall(function()
-        self:_applyUnsafe(cfg)
-    end)
-    if not ok then
-        warn("[Audit] weapon style apply failed:", err)
-    end
-end
-
-function WeaponStyle:_applyUnsafe(cfg)
-    local parts = self:_weaponParts()
-    local wantTrans = math.clamp(cfg.transparency or 0, 0, 1)
-    for _, part in ipairs(parts) do
-        self:_rememberBase(part)
-        if not cfg.enabled then
-            self:_restorePart(part)
-        else
-            part.Transparency = wantTrans
-            if wantTrans > 0 then
-                part.LocalTransparencyModifier = wantTrans
+    pcall(function()
+        local parts = self:_weaponParts()
+        for _, part in ipairs(parts) do
+            self:_rememberBase(part)
+            if not cfg or not cfg.enabled then
+                self:_restorePart(part)
             else
-                local baseLtm = part:GetAttribute("AuditBaseLTM")
-                part.LocalTransparencyModifier = type(baseLtm) == "number" and baseLtm or 0
-            end
-            local matName = cfg.material
-            if type(matName) == "string" and matName ~= "" and matName ~= "Default" then
-                local enumMat = Enum.Material[matName]
-                if enumMat then
-                    self:_applySurface(part, matName)
-                    part.Material = enumMat
-                    local mp = self.app.materialPresets
-                    local tint = mp and mp.tintFor(matName, part.Color) or part.Color
-                    if tint then
+                local matName = cfg.material
+                if type(matName) ~= "string" or matName == "" or matName == "Default" then
+                    self:_restorePart(part)
+                else
+                    local enumMat = Enum.Material[matName]
+                    if enumMat then
+                        self:_applySurface(part, matName)
+                        part.Material = enumMat
+                        local mp = self.app.materialPresets
+                        local tint = mp and mp.tintFor(matName, part.Color) or part.Color
                         part.Color = tint
                     end
                 end
-            else
-                local baseM = part:GetAttribute("AuditBaseMaterial")
-                if type(baseM) == "string" and Enum.Material[baseM] then
-                    part.Material = Enum.Material[baseM]
-                end
-                local baseT = part:GetAttribute("AuditBaseTrans")
-                if type(baseT) == "number" then
-                    part.Transparency = baseT
-                end
-                part.LocalTransparencyModifier = wantTrans
             end
         end
-    end
+    end)
 end
 
 function WeaponStyle:_unbindRender()
@@ -176,10 +95,6 @@ end
 
 function WeaponStyle:start()
     self:_unbindRender()
-    local cfg = self.app.config.weapon
-    if not cfg then
-        return
-    end
     local rs = self.app.services.RunService
     self._renderBound = true
     rs:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Last.Value + 1, function()
@@ -188,7 +103,7 @@ function WeaponStyle:start()
             self:_apply(live)
         end
     end)
-    self:_apply(cfg)
+    self:_apply(self.app.config.weapon)
 end
 
 function WeaponStyle:stop()

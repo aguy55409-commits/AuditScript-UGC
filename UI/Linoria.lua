@@ -62,7 +62,7 @@ function UI.build(ctx)
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
     AimBox:AddToggle("NoSpread", {
-        Text = "No spread (WeaponStats bloom + look)",
+        Text = "No spread",
         Default = state.config.aim.noSpread,
     })
     AimBox:AddToggle("RecoilPull", {
@@ -135,29 +135,6 @@ function UI.build(ctx)
         Text = "Off-screen indicators",
         Default = state.config.visual.offScreen,
     })
-    local chamMats = (state.materialPresets and state.materialPresets.NAMES)
-        or { "Highlight", "Neon", "Glass", "ForceField" }
-    EspBox:AddToggle("Chams", {
-        Text = "Chams",
-        Default = state.config.visual.chams,
-    })
-    EspBox:AddDropdown("ChamMaterial", {
-        Text = "Cham material",
-        Default = state.config.visual.chamMaterial or "Highlight",
-        Values = chamMats,
-    })
-    EspBox:AddSlider("ChamFill", {
-        Text = "Cham fill / opacity",
-        Default = (state.config.visual.chamFill or 0.55) * 100,
-        Min = 0,
-        Max = 95,
-        Rounding = 0,
-        Suffix = "%",
-    })
-    EspBox:AddToggle("ChamThroughWalls", {
-        Text = "Outline through walls",
-        Default = state.config.visual.chamThroughWalls ~= false,
-    })
     EspBox:AddToggle("Crosshair", {
         Text = "Custom crosshair",
         Default = state.config.visual.crosshair,
@@ -211,25 +188,111 @@ function UI.build(ctx)
         Suffix = "st",
     })
 
-    local WeaponBox = Tabs.Visuals:AddRightGroupbox("Weapon")
-    WeaponBox:AddToggle("WeaponStyle", {
-        Text = "Weapon material / transparency",
-        Default = state.config.weapon.enabled,
+    local matList = (state.materialPresets and state.materialPresets.ALL)
+        or { "Default", "Highlight", "Neon", "Glass", "ForceField", "Metal" }
+
+    local ChamBox = Tabs.Visuals:AddRightGroupbox("Chams")
+    ChamBox:AddToggle("Chams", {
+        Text = "Enable chams",
+        Default = state.config.visual.chams,
     })
-    local wpnMats = (state.materialPresets and state.materialPresets.WEAPON_NAMES)
-        or { "Default", "Neon", "Glass", "ForceField", "Metal" }
-    WeaponBox:AddDropdown("WeaponMaterial", {
-        Text = "Material",
-        Default = state.config.weapon.material or "Neon",
-        Values = wpnMats,
+    ChamBox:AddDropdown("ChamStyle", {
+        Text = "Style",
+        Default = state.config.visual.chamStyle or "Highlight",
+        Values = { "Highlight", "Material", "Hybrid" },
     })
-    WeaponBox:AddSlider("WeaponTransparency", {
-        Text = "Transparency",
-        Default = (state.config.weapon.transparency or 0) * 100,
+    local bodyMats = {}
+    for _, name in ipairs(matList) do
+        if name ~= "Highlight" and name ~= "Default" then
+            table.insert(bodyMats, name)
+        end
+    end
+    ChamBox:AddDropdown("ChamFillMaterial", {
+        Text = "Body material",
+        Default = state.config.visual.chamFillMaterial or "Neon",
+        Values = bodyMats,
+    })
+    ChamBox:AddSlider("ChamFill", {
+        Text = "Highlight fill",
+        Default = (state.config.visual.chamFill or 0.55) * 100,
+        Min = 0,
+        Max = 95,
+        Rounding = 0,
+        Suffix = "%",
+    })
+    ChamBox:AddSlider("ChamPartTrans", {
+        Text = "Part transparency",
+        Default = (state.config.visual.chamPartTransparency or 0.45) * 100,
+        Min = 0,
+        Max = 95,
+        Rounding = 0,
+        Suffix = "%",
+    })
+    ChamBox:AddSlider("ChamOutline", {
+        Text = "Outline",
+        Default = (state.config.visual.chamOutline or 0) * 100,
         Min = 0,
         Max = 100,
         Rounding = 0,
         Suffix = "%",
+    })
+    ChamBox:AddSlider("ChamReflectance", {
+        Text = "Reflectance",
+        Default = (state.config.visual.chamReflectance or 0.15) * 100,
+        Min = 0,
+        Max = 100,
+        Rounding = 0,
+        Suffix = "%",
+    })
+    ChamBox:AddToggle("ChamThroughWalls", {
+        Text = "Through walls",
+        Default = state.config.visual.chamThroughWalls ~= false,
+    })
+    ChamBox:AddToggle("ChamTeamColor", {
+        Text = "Use team color",
+        Default = state.config.visual.chamUseTeamColor ~= false,
+    })
+    ChamBox:AddToggle("ChamMatTint", {
+        Text = "Material tint preset",
+        Default = state.config.visual.chamMaterialTint ~= false,
+    })
+    ChamBox:AddSlider("ChamColorR", {
+        Text = "Fill R",
+        Default = state.config.visual.chamColorR or 255,
+        Min = 0,
+        Max = 255,
+        Rounding = 0,
+    })
+    ChamBox:AddSlider("ChamColorG", {
+        Text = "Fill G",
+        Default = state.config.visual.chamColorG or 90,
+        Min = 0,
+        Max = 255,
+        Rounding = 0,
+    })
+    ChamBox:AddSlider("ChamColorB", {
+        Text = "Fill B",
+        Default = state.config.visual.chamColorB or 90,
+        Min = 0,
+        Max = 255,
+        Rounding = 0,
+    })
+
+    local WeaponBox = Tabs.Visuals:AddRightGroupbox("Weapon material")
+    WeaponBox:AddToggle("WeaponStyle", {
+        Text = "Enable",
+        Default = state.config.weapon.enabled,
+    })
+    local wpnMats = {}
+    for _, name in ipairs(matList) do
+        if name ~= "Highlight" then
+            table.insert(wpnMats, name)
+        end
+    end
+    WeaponBox:AddDropdown("WeaponMaterial", {
+        Text = "Material",
+        Default = state.config.weapon.material or "Neon",
+        Values = wpnMats,
     })
     local function toggleVal(name, default)
         local T = rawget(_G, "Toggles") or Toggles
@@ -273,9 +336,19 @@ function UI.build(ctx)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
         c.visual.offScreen = toggleVal("OffScreen", c.visual.offScreen)
         c.visual.chams = toggleVal("Chams", c.visual.chams)
-        c.visual.chamMaterial = optVal("ChamMaterial", c.visual.chamMaterial or "Highlight")
+        c.visual.chamStyle = optVal("ChamStyle", c.visual.chamStyle or "Highlight")
+        c.visual.chamFillMaterial = optVal("ChamFillMaterial", c.visual.chamFillMaterial or "Neon")
+        c.visual.chamMaterial = c.visual.chamFillMaterial
         c.visual.chamFill = (optVal("ChamFill", (c.visual.chamFill or 0.55) * 100) or 55) / 100
+        c.visual.chamPartTransparency = (optVal("ChamPartTrans", (c.visual.chamPartTransparency or 0.45) * 100) or 45) / 100
+        c.visual.chamOutline = (optVal("ChamOutline", (c.visual.chamOutline or 0) * 100) or 0) / 100
+        c.visual.chamReflectance = (optVal("ChamReflectance", (c.visual.chamReflectance or 0.15) * 100) or 15) / 100
         c.visual.chamThroughWalls = toggleVal("ChamThroughWalls", c.visual.chamThroughWalls)
+        c.visual.chamUseTeamColor = toggleVal("ChamTeamColor", c.visual.chamUseTeamColor ~= false)
+        c.visual.chamMaterialTint = toggleVal("ChamMatTint", c.visual.chamMaterialTint ~= false)
+        c.visual.chamColorR = optVal("ChamColorR", c.visual.chamColorR or 255)
+        c.visual.chamColorG = optVal("ChamColorG", c.visual.chamColorG or 90)
+        c.visual.chamColorB = optVal("ChamColorB", c.visual.chamColorB or 90)
         c.visual.crosshair = toggleVal("Crosshair", c.visual.crosshair)
         c.visual.crosshairSize = optVal("CrosshairSize", c.visual.crosshairSize or 6)
         c.visual.crosshairGap = optVal("CrosshairGap", c.visual.crosshairGap or 4)
@@ -294,7 +367,6 @@ function UI.build(ctx)
         if wpn then
             wpn.enabled = toggleVal("WeaponStyle", wpn.enabled)
             wpn.material = optVal("WeaponMaterial", wpn.material or "Neon")
-            wpn.transparency = (optVal("WeaponTransparency", (wpn.transparency or 0) * 100) or 0) / 100
         end
         if applyFeatures then
             applyFeatures()
@@ -311,6 +383,8 @@ function UI.build(ctx)
         "SpeedHud",
         "Chams",
         "ChamThroughWalls",
+        "ChamTeamColor",
+        "ChamMatTint",
         "Crosshair",
         "Fullbright",
         "WorldEsp",
@@ -340,14 +414,20 @@ function UI.build(ctx)
             "SpinSpeed",
             "RecoilPullStrength",
             "RecoilPullSpeed",
-            "ChamMaterial",
+            "ChamStyle",
+            "ChamFillMaterial",
             "ChamFill",
+            "ChamPartTrans",
+            "ChamOutline",
+            "ChamReflectance",
+            "ChamColorR",
+            "ChamColorG",
+            "ChamColorB",
             "CrosshairSize",
             "CrosshairGap",
             "TracerDuration",
             "TracerLength",
             "WeaponMaterial",
-            "WeaponTransparency",
         }) do
             if O[name] then
                 O[name]:OnChanged(syncAll)

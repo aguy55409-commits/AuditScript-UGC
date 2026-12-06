@@ -27,6 +27,37 @@ function Chams.new(app)
     }, Chams)
 end
 
+function Chams:_resolveColor(cfg, teamColor)
+    if cfg.chamUseTeamColor ~= false then
+        return teamColor
+    end
+    local r = (cfg.chamColorR or 255) / 255
+    local g = (cfg.chamColorG or 90) / 255
+    local b = (cfg.chamColorB or 90) / 255
+    return Color3.new(math.clamp(r, 0, 1), math.clamp(g, 0, 1), math.clamp(b, 0, 1))
+end
+
+function Chams:_resolveOutlineColor(cfg, fillColor)
+    if cfg.chamOutlineUseFill ~= false then
+        return fillColor
+    end
+    local r = (cfg.chamOutlineR or 255) / 255
+    local g = (cfg.chamOutlineG or 255) / 255
+    local b = (cfg.chamOutlineB or 255) / 255
+    return Color3.new(math.clamp(r, 0, 1), math.clamp(g, 0, 1), math.clamp(b, 0, 1))
+end
+
+function Chams:_styleFlags(cfg)
+    local style = cfg.chamStyle or "Highlight"
+    if style == "Material" then
+        return false, true
+    end
+    if style == "Hybrid" then
+        return true, true
+    end
+    return true, false
+end
+
 function Chams:_clearHighlight(userId)
     local h = self._highlights[userId]
     if h then
@@ -46,6 +77,10 @@ function Chams:_restorePart(part)
     if type(baseM) == "string" and Enum.Material[baseM] then
         part.Material = Enum.Material[baseM]
     end
+    local baseR = part:GetAttribute("AuditChamBaseReflect")
+    if type(baseR) == "number" then
+        part.Reflectance = baseR
+    end
     local r = part:GetAttribute("AuditChamBaseR")
     local g = part:GetAttribute("AuditChamBaseG")
     local b = part:GetAttribute("AuditChamBaseB")
@@ -57,6 +92,7 @@ function Chams:_restorePart(part)
     part:SetAttribute("AuditChamBaseR", nil)
     part:SetAttribute("AuditChamBaseG", nil)
     part:SetAttribute("AuditChamBaseB", nil)
+    part:SetAttribute("AuditChamBaseReflect", nil)
 end
 
 function Chams:_clearParts(userId)
@@ -93,6 +129,9 @@ function Chams:_rememberPart(part)
     if part:GetAttribute("AuditChamBaseMat") == nil then
         part:SetAttribute("AuditChamBaseMat", part.Material.Name)
     end
+    if part:GetAttribute("AuditChamBaseReflect") == nil then
+        part:SetAttribute("AuditChamBaseReflect", part.Reflectance)
+    end
     if part:GetAttribute("AuditChamBaseR") == nil then
         part:SetAttribute("AuditChamBaseR", part.Color.R)
         part:SetAttribute("AuditChamBaseG", part.Color.G)
@@ -100,7 +139,7 @@ function Chams:_rememberPart(part)
     end
 end
 
-function Chams:_ensureHighlight(plr, char, color, cfg, materialMode)
+function Chams:_ensureHighlight(plr, char, fillColor, outlineColor, cfg, showFill)
     local h = self._highlights[plr.UserId]
     if not h or not h.Parent then
         h = Instance.new("Highlight")
@@ -109,21 +148,21 @@ function Chams:_ensureHighlight(plr, char, color, cfg, materialMode)
         self._highlights[plr.UserId] = h
     end
     h.Adornee = char
-    h.OutlineColor = color
+    h.OutlineColor = outlineColor
     h.DepthMode = cfg.chamThroughWalls and Enum.HighlightDepthMode.AlwaysOnTop
         or Enum.HighlightDepthMode.Occluded
-    if materialMode then
-        h.FillTransparency = 1
+    if showFill then
+        h.FillColor = fillColor
+        h.FillTransparency = cfg.chamFill or 0.55
         h.OutlineTransparency = cfg.chamOutline or 0
     else
-        h.FillColor = color
-        h.FillTransparency = cfg.chamFill or 0.55
+        h.FillTransparency = 1
         h.OutlineTransparency = cfg.chamOutline or 0
     end
 end
 
 function Chams:_applyMaterialChams(plr, char, color, cfg)
-    local matName = cfg.chamMaterial or "Highlight"
+    local matName = cfg.chamFillMaterial or cfg.chamMaterial or "Neon"
     local mp = self.app.materialPresets
     local enumMat = mp and mp.toEnum(matName) or Enum.Material[matName]
     if not enumMat then
@@ -136,7 +175,12 @@ function Chams:_applyMaterialChams(plr, char, color, cfg)
         self._touchedParts[uid] = list
     end
     local seen = {}
-    local trans = math.clamp(cfg.chamFill or 0.55, 0, 0.95)
+    local trans = math.clamp(cfg.chamPartTransparency or cfg.chamFill or 0.55, 0, 0.95)
+    local reflect = math.clamp(cfg.chamReflectance or 0, 0, 1)
+    local tint = color
+    if cfg.chamMaterialTint ~= false and mp then
+        tint = mp.tintFor(matName, color)
+    end
     for _, inst in ipairs(char:GetDescendants()) do
         if isChamPart(inst, char) then
             seen[inst] = true
@@ -152,8 +196,9 @@ function Chams:_applyMaterialChams(plr, char, color, cfg)
             end
             self:_rememberPart(inst)
             inst.Material = enumMat
-            inst.Color = color
+            inst.Color = tint
             inst.Transparency = trans
+            inst.Reflectance = reflect
         end
     end
     local i = 1
@@ -170,18 +215,16 @@ function Chams:_applyMaterialChams(plr, char, color, cfg)
     end
 end
 
-function Chams:_ensure(plr, char, color, cfg)
-    local matName = cfg.chamMaterial or "Highlight"
-    local materialMode = type(matName) == "string"
-        and matName ~= ""
-        and matName ~= "Highlight"
-        and matName ~= "Default"
-    if materialMode then
-        self:_applyMaterialChams(plr, char, color, cfg)
-        self:_ensureHighlight(plr, char, color, cfg, true)
+function Chams:_ensure(plr, char, teamColor, cfg)
+    local fillColor = self:_resolveColor(cfg, teamColor)
+    local outlineColor = self:_resolveOutlineColor(cfg, fillColor)
+    local showHighlight, useMaterial = self:_styleFlags(cfg)
+    if useMaterial then
+        self:_applyMaterialChams(plr, char, fillColor, cfg)
+        self:_ensureHighlight(plr, char, fillColor, outlineColor, cfg, showHighlight)
     else
         self:_clearParts(plr.UserId)
-        self:_ensureHighlight(plr, char, color, cfg, false)
+        self:_ensureHighlight(plr, char, fillColor, outlineColor, cfg, true)
     end
 end
 
@@ -201,8 +244,8 @@ function Chams:_frame()
             local hum = plr.Character:FindFirstChildOfClass("Humanoid")
             if hum and hum.Health > 0 then
                 seen[plr.UserId] = true
-                local color = self.app.team:colorFor(plr)
-                self:_ensure(plr, plr.Character, color, cfg)
+                local teamColor = self.app.team:colorFor(plr)
+                self:_ensure(plr, plr.Character, teamColor, cfg)
             end
         end
     end

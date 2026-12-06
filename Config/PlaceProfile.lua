@@ -154,7 +154,15 @@ local function captureAuditOrigNetEvent()
     return g.AUDIT_ORIG.netEvent
 end
 
+local function spreadNeedsFirePatch()
+    local spread = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
+    return spread and spread.configOn and spread.configOn()
+end
+
 local function netHookNeeded()
+    if spreadNeedsFirePatch() then
+        return true
+    end
     for _, listener in ipairs(PlaceProfile._netListeners) do
         if listener then
             return true
@@ -202,6 +210,16 @@ function PlaceProfile.ensureNetEventHook()
         if netIdEqual(netId, fireId) then
             PlaceProfile._lastFireArgs = args
         end
+        pcall(function()
+            local spread = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
+            if spread and spread.configOn and spread.configOn() and netIdEqual(netId, fireId) then
+                for i = 1, #args do
+                    if type(args[i]) == "table" then
+                        spread.patchFirePayload(args[i])
+                    end
+                end
+            end
+        end)
         for _, listener in ipairs(PlaceProfile._netListeners) do
             pcall(listener, netId, table.unpack(args))
         end
@@ -480,7 +498,9 @@ function PlaceProfile.ensureWeaponHooks()
         end)
 
         local okShot, shotOut = pcall(function()
-            return origPredict(
+            local SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
+            local predict = origPredict
+            local packed = table.pack(
                 weaponState,
                 shotTime,
                 flag1,
@@ -488,6 +508,10 @@ function PlaceProfile.ensureWeaponHooks()
                 flag2,
                 table.unpack(extraArgs, 1, extraArgs.n)
             )
+            if SpreadUtil and SpreadUtil.shieldedCall then
+                return SpreadUtil.shieldedCall(predict, table.unpack(packed, 1, packed.n))
+            end
+            return predict(table.unpack(packed, 1, packed.n))
         end)
         PlaceProfile._inPredictShot = false
         if not okShot then
