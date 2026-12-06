@@ -35,7 +35,7 @@ local function aimLookTable(look, targetPos, origin)
     end
     local dir = delta.Unit
     local out = cloneLook(look)
-  if out.x ~= nil or out.y ~= nil or out.z ~= nil then
+    if out.x ~= nil or out.y ~= nil or out.z ~= nil then
         out.x, out.y, out.z = dir.X, dir.Y, dir.Z
     end
     if out.lookX ~= nil or out.lookY ~= nil or out.lookZ ~= nil then
@@ -69,10 +69,26 @@ function AimCombat.new(app)
         _tickConn = nil,
         _predictHandle = nil,
         _lastTrigger = 0,
+        _spinYaw = nil,
+        _fovAim = nil,
+        _fovSilent = nil,
     }, AimCombat)
 end
 
-function AimCombat:_bestTarget()
+function AimCombat:fovRadiusPx(fovDeg)
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return 0
+    end
+    local vf = math.rad(cam.FieldOfView)
+    local af = math.rad(math.clamp(fovDeg or 90, 1, 360))
+    if vf <= 0.001 then
+        return 0
+    end
+    return (cam.ViewportSize.Y * 0.5) * math.tan(af * 0.5) / math.tan(vf * 0.5)
+end
+
+function AimCombat:_pickTarget(fovDeg, visibleOnly)
     local cfg = self.app.config.aim
     if not cfg then
         return nil, nil
@@ -82,7 +98,7 @@ function AimCombat:_bestTarget()
     if not cam or not lp or not lp.Character then
         return nil, nil
     end
-    local fovRad = math.rad(cfg.aimbotFov or 120)
+    local fovRad = math.rad(fovDeg or 90)
     local best, bestPos, bestAng = nil, nil, math.huge
     local look = cam.CFrame.LookVector
     local origin = cam.CFrame.Position
@@ -94,7 +110,7 @@ function AimCombat:_bestTarget()
                 local dir = (pos - origin).Unit
                 local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
                 if ang <= fovRad and ang < bestAng then
-                    if not cfg.aimVisibleOnly or self.app.visibility.canSeeCharacter(lp.Character, plr.Character) then
+                    if not visibleOnly or self.app.visibility.canSeeCharacter(lp.Character, plr.Character) then
                         bestAng = ang
                         best = plr
                         bestPos = pos
@@ -106,13 +122,29 @@ function AimCombat:_bestTarget()
     return best, bestPos, bestAng
 end
 
+function AimCombat:_silentTarget()
+    local cfg = self.app.config.aim
+    if not cfg or not cfg.silent then
+        return nil
+    end
+    local fov = cfg.silentFov or cfg.aimbotFov or 90
+    local vis = cfg.silentVisibleOnly
+    if vis == nil then
+        vis = cfg.aimVisibleOnly
+    end
+    local _, pos = self:_pickTarget(fov, vis)
+    return pos
+end
+
+function AimCombat:_bestTarget()
+    local cfg = self.app.config.aim
+    return self:_pickTarget(cfg.aimbotFov or 90, cfg.aimVisibleOnly)
+end
+
 function AimCombat:_aimPoint()
     local cfg = self.app.config.aim
     if cfg.silent then
-        local _, pos = self:_bestTarget()
-        if pos then
-            return pos
-        end
+        return self:_silentTarget()
     end
     local lp = self.app.localPlayer
     local cam = workspace.CurrentCamera
@@ -144,6 +176,67 @@ function AimCombat:_aimPoint()
     return bestPos
 end
 
+function AimCombat:_ensureFovDraw()
+    if not Drawing or not Drawing.new then
+        return
+    end
+    if not self._fovAim then
+        local c = Drawing.new("Circle")
+        c.Thickness = 1.5
+        c.Filled = false
+        c.NumSides = 64
+        c.Color = Color3.fromRGB(90, 200, 255)
+        c.Visible = false
+        self._fovAim = c
+    end
+    if not self._fovSilent then
+        local c = Drawing.new("Circle")
+        c.Thickness = 1.5
+        c.Filled = false
+        c.NumSides = 64
+        c.Color = Color3.fromRGB(255, 120, 200)
+        c.Visible = false
+        self._fovSilent = c
+    end
+end
+
+function AimCombat:_hideFovDraw()
+    if self._fovAim then
+        self._fovAim.Visible = false
+    end
+    if self._fovSilent then
+        self._fovSilent.Visible = false
+    end
+end
+
+function AimCombat:_drawFov()
+    local cfg = self.app.config.aim
+    if not cfg or not cfg.drawFov then
+        self:_hideFovDraw()
+        return
+    end
+    self:_ensureFovDraw()
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return
+    end
+    local center = cam.ViewportSize * 0.5
+    if cfg.aimbot and self._fovAim then
+        self._fovAim.Position = center
+        self._fovAim.Radius = self:fovRadiusPx(cfg.aimbotFov or 90)
+        self._fovAim.Visible = self._fovAim.Radius > 2
+    elseif self._fovAim then
+        self._fovAim.Visible = false
+    end
+    if cfg.silent and self._fovSilent then
+        self._fovSilent.Position = center
+        self._fovSilent.Radius = self:fovRadiusPx(cfg.silentFov or cfg.aimbotFov or 90)
+        self._fovSilent.Visible = self._fovSilent.Radius > 2
+    elseif self._fovSilent then
+        self._fovSilent.Visible = false
+    end
+end
+
 function AimCombat:_predictModifier(weaponState, shotTime, flag1, look, flag2)
     local cfg = self.app.config.aim
     if not cfg then
@@ -157,16 +250,17 @@ function AimCombat:_predictModifier(weaponState, shotTime, flag1, look, flag2)
     end
     local aimPoint = nil
     if cfg.silent then
-        aimPoint = self:_aimPoint()
+        aimPoint = self:_silentTarget()
     end
     if aimPoint then
         local cam = workspace.CurrentCamera
-        local origin = cam and cam.CFrame.Position or weaponState and Vector3.zero
-        outLook = aimLookTable(outLook, aimPoint, origin)
-        if cfg.noSpread and spread then
-            outLook = spread.zeroLook(outLook)
+        local origin = cam and cam.CFrame.Position or Vector3.zero
+        if spread and spread.lookFromCamera then
+            outLook = spread.lookFromCamera(outLook, cam, aimPoint)
+        else
+            outLook = aimLookTable(outLook, aimPoint, origin)
         end
-        return { look = outLook, noSpread = cfg.noSpread, aimPoint = aimPoint }
+        return { look = outLook, aimPoint = aimPoint, redirectShot = true }
     end
     if cfg.noSpread then
         return { look = outLook, noSpread = true }
@@ -176,6 +270,7 @@ end
 
 function AimCombat:_render(dt)
     local cfg = self.app.config.aim
+    self:_drawFov()
     if not cfg or not cfg.aimbot then
         return
     end
@@ -197,27 +292,21 @@ end
 function AimCombat:_spinTick(dt)
     local cfg = self.app.config.aim
     if not cfg or not cfg.spin then
-        self._spinBaseY = nil
         self._spinYaw = nil
         return
     end
     local lp = self.app.localPlayer
     local char = lp and lp.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not root or not hum then
+    if not root then
         return
     end
-    if self._spinBaseY == nil then
-        self._spinBaseY = root.Position.Y
+    if self._spinYaw == nil then
         self._spinYaw = select(2, root.CFrame:ToEulerAnglesYXZ())
     end
-    self._spinYaw = (self._spinYaw or 0) + dt * (cfg.spinSpeed or 24)
+    self._spinYaw += dt * (cfg.spinSpeed or 24)
     local pos = root.Position
-    pos = Vector3.new(pos.X, self._spinBaseY, pos.Z)
     root.CFrame = CFrame.new(pos) * CFrame.Angles(0, self._spinYaw, 0)
-    hum.AutoRotate = false
-    hum.PlatformStand = false
 end
 
 function AimCombat:_heartbeat(dt)
@@ -255,7 +344,7 @@ function AimCombat:start()
         self._predictMod = mod
         self._predictHandle = profile.addPredictModifier(mod)
     end
-    if cfg.aimbot then
+    if cfg.aimbot or cfg.drawFov then
         self._renderConn = self.app.services.RunService.RenderStepped:Connect(function(dt)
             self:_render(dt)
         end)
@@ -271,6 +360,7 @@ function AimCombat:start()
 end
 
 function AimCombat:stop()
+    self:_hideFovDraw()
     if self._renderConn then
         self._renderConn:Disconnect()
         self._renderConn = nil
@@ -285,6 +375,7 @@ function AimCombat:stop()
         end)
         self._predictHandle = nil
     end
+    self._spinYaw = nil
 end
 
 AimCombat.aimLookTable = aimLookTable

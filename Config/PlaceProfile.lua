@@ -62,6 +62,7 @@ local PlaceProfile = {
     _netListeners = {},
     _predictModifiers = {},
     _lastShotArgs = nil,
+    _lastSilentPoint = nil,
     spreadUtil = nil,
 }
 
@@ -127,8 +128,19 @@ function PlaceProfile._installNetHooks()
         local args = { ... }
         if fireId and netId == fireId then
             local spread = PlaceProfile.spreadUtil
-            if spread and spread.configOn() then
-                spread.patchFireArgs(args)
+            if spread then
+                local cam = workspace.CurrentCamera
+                local aimPt = PlaceProfile._lastSilentPoint
+                if spread.configOn and spread.configOn() then
+                    spread.patchFireArgs(args)
+                end
+                if aimPt and cam then
+                    for i = 1, #args do
+                        if type(args[i]) == "table" and spread.alignPayloadToAim then
+                            args[i] = spread.alignPayloadToAim(args[i], cam, aimPt)
+                        end
+                    end
+                end
             end
             PlaceProfile._lastFireArgs = args
         end
@@ -256,14 +268,22 @@ function PlaceProfile.ensureWeaponHooks()
         end
 
         local cam = workspace.CurrentCamera
-        if noSpread and spread then
-            workLook = spread.lookFromCamera(workLook, cam, silentPoint)
-            spread.zeroWeaponState(weaponState)
-        end
-
-        local savedCam = cam and cam.CFrame
+        PlaceProfile._lastSilentPoint = silentPoint
         if silentPoint and cam then
-            cam.CFrame = CFrame.lookAt(cam.CFrame.Position, silentPoint)
+            if spread and spread.lookFromCamera then
+                workLook = spread.lookFromCamera(workLook, cam, silentPoint)
+            else
+                local combat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
+                if combat and combat.aimLookTable then
+                    workLook = combat.aimLookTable(workLook, silentPoint, cam.CFrame.Position)
+                end
+            end
+            if spread then
+                spread.zeroWeaponState(weaponState)
+            end
+        elseif noSpread and spread then
+            workLook = spread.lookFromCamera(workLook, cam, nil)
+            spread.zeroWeaponState(weaponState)
         end
 
         local function fireOnce()
@@ -278,22 +298,27 @@ function PlaceProfile.ensureWeaponHooks()
         end
 
         local shotResult
-        if noSpread and spread then
+        if (noSpread or silentPoint) and spread then
             shotResult = spread.freezeMovement(fireOnce)
         else
             shotResult = fireOnce()
         end
 
-        if savedCam and cam then
-            cam.CFrame = savedCam
+        if silentPoint and cam and type(shotResult) == "table" then
+            if spread and spread.clampShotResult then
+                spread.clampShotResult(shotResult, cam, silentPoint)
+            else
+                local lv = (silentPoint - cam.CFrame.Position).Unit
+                shotResult.direction = lv
+                shotResult.dir = lv
+            end
         end
-
         if noSpread and spread then
-            spread.clampShotResult(shotResult, cam, silentPoint)
             spread.zeroWeaponState(weaponState)
             spread.zeroShotResult(shotResult)
         end
 
+        PlaceProfile._lastSilentPoint = nil
         local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
         dispatchShot(origin, direction, extra)
         return shotResult

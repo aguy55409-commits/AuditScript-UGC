@@ -2,9 +2,11 @@ local Viewmodel = {}
 Viewmodel.__index = Viewmodel
 
 local NAME_HINTS = {
+    "BanditViewmodel",
     "ViewModel",
     "Viewmodel",
     "viewmodel",
+    "AbilityArms",
     "Weapon",
     "Gun",
     "FPWeapon",
@@ -17,10 +19,9 @@ function Viewmodel.new(app)
     return setmetatable({
         app = app,
         _conn = nil,
-        _root = nil,
-        _base = nil,
         _bases = {},
         _lastScale = nil,
+        _wpRestore = nil,
     }, Viewmodel)
 end
 
@@ -39,7 +40,13 @@ function Viewmodel:_findRoots()
     for _, child in ipairs(cam:GetChildren()) do
         if child:IsA("Model") then
             local n = string.lower(child.Name)
-            if not string.find(n, "blur", 1, true) and not string.find(n, "effect", 1, true) then
+            if string.find(n, "viewmodel", 1, true) or child.Name == "AbilityArms" then
+                roots[#roots + 1] = child
+            elseif not string.find(n, "blur", 1, true)
+                and not string.find(n, "effect", 1, true)
+                and not string.find(n, "pickup", 1, true)
+                and not string.find(n, "listener", 1, true)
+            then
                 roots[#roots + 1] = child
             end
         end
@@ -58,8 +65,7 @@ end
 function Viewmodel:_rememberBases(roots)
     for _, root in ipairs(roots) do
         if not self._bases[root] then
-            local pivot = root:GetPivot()
-            self._bases[root] = pivot
+            self._bases[root] = root:GetPivot()
             for _, d in ipairs(root:GetDescendants()) do
                 if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
                     if d:GetAttribute("AuditVmBaseTrans") == nil then
@@ -74,7 +80,7 @@ end
 function Viewmodel:_apply(cfg)
     local roots = self:_findRoots()
     if #roots == 0 then
-        return
+        return false
     end
     self:_rememberBases(roots)
     local ox = cfg.offsetX or 0
@@ -89,7 +95,7 @@ function Viewmodel:_apply(cfg)
     for _, root in ipairs(roots) do
         local base = self._bases[root]
         if base then
-            if root:IsA("Model") and scale ~= (self._lastScale or 1) then
+            if root:IsA("Model") and math.abs(scale - (self._lastScale or 1)) > 0.02 then
                 pcall(function()
                     root:ScaleTo(scale)
                 end)
@@ -125,6 +131,7 @@ function Viewmodel:_apply(cfg)
             end
         end
     end
+    return true
 end
 
 function Viewmodel:_reset()
@@ -144,6 +151,44 @@ function Viewmodel:_reset()
         end
     end
     self._bases = {}
+    self._lastScale = nil
+end
+
+function Viewmodel:_installPresentationHook()
+    if self._wpRestore then
+        return
+    end
+    local RS = game:GetService("ReplicatedStorage")
+    local shared = RS:FindFirstChild("Shared")
+    local logic = shared and shared:FindFirstChild("Logic")
+    local wpScript = logic and logic:FindFirstChild("WeaponPresentation")
+    if not wpScript then
+        return
+    end
+    local ok, wp = pcall(require, wpScript)
+    if not ok or type(wp) ~= "table" or type(wp.update) ~= "function" then
+        return
+    end
+    local orig = wp.update
+    local viewmodel = self
+    wp.update = function(...)
+        local ret = orig(...)
+        local cfg = viewmodel.app.config.viewmodel
+        if cfg and cfg.enabled then
+            viewmodel:_apply(cfg)
+        end
+        return ret
+    end
+    self._wpRestore = function()
+        wp.update = orig
+    end
+end
+
+function Viewmodel:_uninstallPresentationHook()
+    if self._wpRestore then
+        pcall(self._wpRestore)
+        self._wpRestore = nil
+    end
 end
 
 function Viewmodel:start()
@@ -152,6 +197,7 @@ function Viewmodel:start()
     if not cfg or not cfg.enabled then
         return
     end
+    self:_installPresentationHook()
     self._conn = self.app.services.RunService.RenderStepped:Connect(function()
         local live = self.app.config.viewmodel
         if live and live.enabled then
@@ -161,6 +207,7 @@ function Viewmodel:start()
 end
 
 function Viewmodel:stop()
+    self:_uninstallPresentationHook()
     if self._conn then
         self._conn:Disconnect()
         self._conn = nil

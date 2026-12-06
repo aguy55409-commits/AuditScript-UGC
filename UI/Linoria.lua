@@ -36,11 +36,15 @@ function UI.build(ctx)
         Default = state.config.aim.aimbot,
     })
     AimBox:AddSlider("AimbotFov", {
-        Text = "FOV",
+        Text = "Aimbot FOV",
         Default = state.config.aim.aimbotFov or 90,
         Min = 15,
         Max = 360,
         Rounding = 0,
+    })
+    AimBox:AddToggle("DrawFov", {
+        Text = "Draw FOV circles",
+        Default = state.config.aim.drawFov == true,
     })
     AimBox:AddSlider("AimbotSmooth", {
         Text = "Smooth",
@@ -60,8 +64,19 @@ function UI.build(ctx)
     })
     local AimRight = Tabs.Aim:AddRightGroupbox("Silent / trigger")
     AimRight:AddToggle("SilentAim", {
-        Text = "Silent aim",
+        Text = "Silent aim (redirect shots in FOV)",
         Default = state.config.aim.silent,
+    })
+    AimRight:AddSlider("SilentFov", {
+        Text = "Silent FOV",
+        Default = state.config.aim.silentFov or 90,
+        Min = 15,
+        Max = 360,
+        Rounding = 0,
+    })
+    AimRight:AddToggle("SilentVisibleOnly", {
+        Text = "Silent visible only",
+        Default = state.config.aim.silentVisibleOnly,
     })
     AimRight:AddToggle("Triggerbot", {
         Text = "Triggerbot",
@@ -87,7 +102,7 @@ function UI.build(ctx)
         Suffix = "ms",
     })
     AimRight:AddToggle("NoSpread", {
-        Text = "No spread / bloom / recoil",
+        Text = "No spread / bloom / recoil (client)",
         Default = state.config.aim.noSpread,
     })
     AimRight:AddToggle("Spin", {
@@ -236,6 +251,9 @@ function UI.build(ctx)
             aim.aimbotSmooth = optVal("AimbotSmooth", aim.aimbotSmooth)
             aim.aimVisibleOnly = toggleVal("AimVisibleOnly", aim.aimVisibleOnly)
             aim.silent = toggleVal("SilentAim", aim.silent)
+            aim.silentFov = optVal("SilentFov", aim.silentFov)
+            aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
+            aim.drawFov = toggleVal("DrawFov", aim.drawFov)
             aim.trigger = toggleVal("Triggerbot", aim.trigger)
             aim.triggerFov = optVal("TriggerFov", aim.triggerFov)
             aim.triggerVisibleOnly = toggleVal("TriggerVisibleOnly", aim.triggerVisibleOnly)
@@ -276,6 +294,8 @@ function UI.build(ctx)
         "Aimbot",
         "AimVisibleOnly",
         "SilentAim",
+        "SilentVisibleOnly",
+        "DrawFov",
         "Triggerbot",
         "TriggerVisibleOnly",
         "NoSpread",
@@ -300,6 +320,7 @@ function UI.build(ctx)
     if O then
         for _, name in ipairs({
             "AimbotFov",
+            "SilentFov",
             "AimbotSmooth",
             "TriggerFov",
             "TriggerCooldown",
