@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-AUDIT_VERSION = "audit-0.6"
+AUDIT_VERSION = "audit-0.8-combat"
 ROOT_NAME = "AuditScript"
 AUDIT = Path(__file__).resolve().parents[1]
 REL_FILES = [
@@ -61,6 +61,8 @@ def main() -> None:
             "end",
             f'writefile(ROOT .. "/VERSION.txt", "{AUDIT_VERSION}")',
             "getgenv().AUDIT_ROOT = ROOT",
+            "getgenv().AUDIT_LOAD = loadstring or load",
+            "getgenv().AUDIT_REQUIRE = require or (getrenv and getrenv().require)",
             'local initPath = ROOT .. "/init.lua"',
             "local chunk = loadstring(readfile(initPath), initPath)",
             'if not chunk then error("[Audit] compile failed") end',
@@ -73,7 +75,7 @@ def main() -> None:
     tools = Path(__file__).parent
     out = tools / "args_deploy_audit.json"
     out.write_text(
-        json.dumps({"source": source, "pid": "11352"}, ensure_ascii=False),
+        json.dumps({"source": source, "pid": "34288"}, ensure_ascii=False),
         encoding="utf-8",
     )
     manifest = {

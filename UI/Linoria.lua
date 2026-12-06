@@ -87,7 +87,7 @@ function UI.build(ctx)
         Suffix = "ms",
     })
     AimRight:AddToggle("NoSpread", {
-        Text = "No spread",
+        Text = "No spread / bloom / recoil",
         Default = state.config.aim.noSpread,
     })
     AimRight:AddToggle("Spin", {

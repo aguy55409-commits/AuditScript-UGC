@@ -260,7 +260,7 @@ function AimCombat:start()
             self:_render(dt)
         end)
     end
-    if cfg.trigger or cfg.silent or cfg.spin then
+    if cfg.trigger or cfg.silent or cfg.spin or cfg.noSpread then
         self._tickConn = self.app.services.RunService.Heartbeat:Connect(function(dt)
             self:_heartbeat(dt)
         end)

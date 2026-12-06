@@ -124,6 +124,8 @@ end
 
 local function runInit()
     getgenv().AUDIT_ROOT = LOCAL_ROOT
+    getgenv().AUDIT_LOAD = loadstring or load
+    getgenv().AUDIT_REQUIRE = require or (getrenv and getrenv().require)
     if not readfile then
         error("[Audit] readfile required after deploy")
     end
@@ -132,9 +134,13 @@ local function runInit()
     if not src or src == "" then
         error("[Audit] init.lua missing after deploy")
     end
-    local chunk = loadstring(src, initPath)
+    local loader = getgenv().AUDIT_LOAD or loadstring or load
+    if not loader then
+        error("[Audit] loadstring/load required")
+    end
+    local chunk, err = loader(src, initPath)
     if not chunk then
-        error("[Audit] failed to compile init.lua")
+        error("[Audit] failed to compile init.lua: " .. tostring(err))
     end
     chunk()
 end

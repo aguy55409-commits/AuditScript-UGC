@@ -1,8 +1,13 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.6"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.8-combat"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
+
+local function importLoader()
+    local g = getgenv and getgenv()
+    return (g and g.AUDIT_LOAD) or loadstring or load
+end
 
 local function import(path)
     local read = readfile or (syn and syn.readfile)
@@ -11,10 +16,18 @@ local function import(path)
     end
     local full = ROOT .. "/" .. path
     local src = read(full)
-    if not src then
+    if not src or src == "" then
         error("[Audit] missing " .. full)
     end
-    return loadstring(src, full)()
+    local loader = importLoader()
+    if not loader then
+        error("[Audit] loadstring/load required")
+    end
+    local chunk, err = loader(src, full)
+    if not chunk then
+        error("[Audit] compile " .. full .. ": " .. tostring(err))
+    end
+    return chunk()
 end
 
 local Config = import("Config/Default.lua")
@@ -95,6 +108,8 @@ local function applyFeatures()
     end
     if a and a.noSpread and PlaceProfile.ensureWeaponHooks then
         PlaceProfile.ensureWeaponHooks()
+    elseif SpreadUtil.stopMaintenance then
+        SpreadUtil.stopMaintenance()
     end
 end
 

@@ -6,24 +6,54 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local NetNames = require(Shared.NetNames)
-local Net = require(Shared.Net)
-local ClientWeaponState = require(Shared.Logic.ClientWeaponState)
+local function auditRequire(moduleScript)
+    local req = (getgenv and getgenv().AUDIT_REQUIRE)
+        or require
+        or (getrenv and getrenv().require)
+    if not req then
+        error("[Audit] require unavailable (executor env)")
+    end
+    return req(moduleScript)
+end
 
-local netIds = {}
-for id, name in pairs(NetNames) do
-    netIds[name] = id
+local function gameModules()
+    if PlaceProfile._gameMods then
+        return PlaceProfile._gameMods
+    end
+    local shared = ReplicatedStorage:WaitForChild("Shared", 120)
+    if not shared then
+        error("[Audit] ReplicatedStorage.Shared missing — be in the game place")
+    end
+    PlaceProfile._gameMods = {
+        Shared = shared,
+        NetNames = auditRequire(shared.NetNames),
+        Net = auditRequire(shared.Net),
+        ClientWeaponState = auditRequire(shared.Logic.ClientWeaponState),
+    }
+    return PlaceProfile._gameMods
+end
+
+local function ensureNetIds()
+    if PlaceProfile._netIds then
+        return PlaceProfile._netIds
+    end
+    local ids = {}
+    for id, name in pairs(gameModules().NetNames) do
+        ids[name] = id
+    end
+    PlaceProfile._netIds = ids
+    PlaceProfile.netIds = ids
+    return ids
 end
 
 local function idFor(name)
-    return netIds[name]
+    return ensureNetIds()[name]
 end
 
 local PlaceProfile = {
     gameName = "Ugc",
     placeId = 126053292546368,
-    netIds = netIds,
+    netIds = {},
     _teams = {},
     _disposables = {},
     _shotCallbacks = {},
@@ -88,6 +118,8 @@ function PlaceProfile._installNetHooks()
     end
     PlaceProfile._netHooked = true
 
+    local mods = gameModules()
+    local Net = mods.Net
     local fireId = idFor("Fire")
     local pscId = idFor("PlayerStateChanged")
     local oldEvent = Net.event
@@ -95,8 +127,8 @@ function PlaceProfile._installNetHooks()
         local args = { ... }
         if fireId and netId == fireId then
             local spread = PlaceProfile.spreadUtil
-            if spread and spread.configOn() and args[1] ~= nil then
-                args[1] = spread.patchFirePayload(args[1])
+            if spread and spread.configOn() then
+                spread.patchFireArgs(args)
             end
             PlaceProfile._lastFireArgs = args
         end
@@ -165,10 +197,22 @@ end
 
 function PlaceProfile.ensureWeaponHooks()
     PlaceProfile._installNetHooks()
+    local spread = PlaceProfile.spreadUtil
+    if spread and spread.installGameHooks then
+        spread.installGameHooks()
+    end
+    local audit = getgenv().BetaAudit
+    if spread and spread.configOn and spread.configOn() and spread.startMaintenance then
+        local rs = audit and audit.services and audit.services.RunService
+        if rs then
+            spread.startMaintenance(rs)
+        end
+    end
     if PlaceProfile._predictHooked then
         return
     end
     PlaceProfile._predictHooked = true
+    local ClientWeaponState = gameModules().ClientWeaponState
     local origPredict = ClientWeaponState.predictShot
     local origApply = ClientWeaponState.applyServerState
 
@@ -182,6 +226,7 @@ function PlaceProfile.ensureWeaponHooks()
     end
 
     ClientWeaponState.predictShot = function(weaponState, shotTime, flag1, look, flag2, ...)
+        local extraArgs = table.pack(...)
         local spread = PlaceProfile.spreadUtil
         PlaceProfile._lastWeaponState = weaponState
         PlaceProfile._lastShotArgs = {
@@ -212,11 +257,7 @@ function PlaceProfile.ensureWeaponHooks()
 
         local cam = workspace.CurrentCamera
         if noSpread and spread then
-            if silentPoint then
-                workLook = spread.zeroLook(workLook)
-            else
-                workLook = spread.alignLookToCamera(workLook, cam)
-            end
+            workLook = spread.lookFromCamera(workLook, cam, silentPoint)
             spread.zeroWeaponState(weaponState)
         end
 
@@ -226,7 +267,14 @@ function PlaceProfile.ensureWeaponHooks()
         end
 
         local function fireOnce()
-            return origPredict(weaponState, shotTime, flag1, workLook, flag2, ...)
+            return origPredict(
+                weaponState,
+                shotTime,
+                flag1,
+                workLook,
+                flag2,
+                table.unpack(extraArgs, 1, extraArgs.n)
+            )
         end
 
         local shotResult
@@ -241,6 +289,7 @@ function PlaceProfile.ensureWeaponHooks()
         end
 
         if noSpread and spread then
+            spread.clampShotResult(shotResult, cam, silentPoint)
             spread.zeroWeaponState(weaponState)
             spread.zeroShotResult(shotResult)
         end
@@ -270,7 +319,7 @@ end
 
 function PlaceProfile.fireWeaponAt(worldPos)
     PlaceProfile.ensureWeaponHooks()
-    local CWS = ClientWeaponState
+    local CWS = gameModules().ClientWeaponState
     local ws = PlaceProfile._lastWeaponState
     if not ws then
         return false
@@ -317,6 +366,8 @@ function PlaceProfile.fireTestShot(origin, direction)
         return false
     end
 
+    local ClientWeaponState = gameModules().ClientWeaponState
+    local Net = gameModules().Net
     if PlaceProfile._lastWeaponState and ClientWeaponState.predictShot then
         local ok = pcall(function()
             local cam = workspace.CurrentCamera
@@ -352,6 +403,10 @@ function PlaceProfile.fireTestShot(origin, direction)
 end
 
 function PlaceProfile.dispose()
+    local spread = PlaceProfile.spreadUtil
+    if spread and spread.stopMaintenance then
+        spread.stopMaintenance()
+    end
     for i = #PlaceProfile._disposables, 1, -1 do
         pcall(PlaceProfile._disposables[i])
     end
