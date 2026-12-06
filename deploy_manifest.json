@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.12.8",
+  "version": "audit-0.13.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -10,7 +10,6 @@
     "Core/HookUtil.lua",
     "Core/ViewmodelUtil.lua",
     "Core/Services.lua",
-    "Core/SilentShot.lua",
     "Core/TeamUtil.lua",
     "Core/Visibility.lua",
     "Core/PlayerRig.lua",

@@ -18,10 +18,7 @@ local PlaceProfile = {
     _netListeners = {},
     _predictModifiers = {},
     _lastShotArgs = nil,
-    _lastSilentPoint = nil,
     _lastShotDirection = nil,
-    _lastWorkLook = nil,
-    silentShot = nil,
     _hookUtil = nil,
     _inNetEvent = false,
     _netHooked = nil,
@@ -83,10 +80,6 @@ end
 
 function PlaceProfile.setHookUtil(module)
     PlaceProfile._hookUtil = module
-end
-
-function PlaceProfile.setSilentShot(module)
-    PlaceProfile.silentShot = module
 end
 
 function PlaceProfile.gameModules()
@@ -157,36 +150,13 @@ local function captureAuditOrigNetEvent()
     return g.AUDIT_ORIG.netEvent
 end
 
-local function silentAimActive()
-    local audit = getgenv().BetaAudit
-    return audit
-        and audit.config
-        and audit.config.aim
-        and audit.config.aim.silent == true
-end
-
 local function netHookNeeded()
-    if silentAimActive() then
-        return true
-    end
     for _, listener in ipairs(PlaceProfile._netListeners) do
         if listener then
             return true
         end
     end
     return false
-end
-
-local function resolveSilentAimPoint()
-    if PlaceProfile._lastSilentPoint then
-        return PlaceProfile._lastSilentPoint
-    end
-    local audit = getgenv().BetaAudit
-    local combat = audit and audit.aimCombat
-    if combat and combat.getSilentAimPoint then
-        return combat:getSilentAimPoint()
-    end
-    return nil
 end
 
 function PlaceProfile.releaseNetEventHook()
@@ -226,18 +196,6 @@ function PlaceProfile.ensureNetEventHook()
         PlaceProfile._inNetEvent = true
         local args = { ... }
         if netIdEqual(netId, fireId) then
-            local silent = PlaceProfile.silentShot
-            local cam = workspace.CurrentCamera
-            local aimPt = resolveSilentAimPoint()
-            local workLook = PlaceProfile._lastWorkLook
-            local shotOrigin = silent and silent.resolveShotOrigin and silent.resolveShotOrigin(cam) or nil
-            if silent and cam and aimPt then
-                for i = 1, #args do
-                    if type(args[i]) == "table" then
-                        args[i] = silent.mergeFirePayload(args[i], workLook, cam, aimPt, shotOrigin)
-                    end
-                end
-            end
             PlaceProfile._lastFireArgs = args
         end
         for _, listener in ipairs(PlaceProfile._netListeners) do
@@ -443,10 +401,6 @@ local function shotVectorsFromState(_weaponState, shotResult)
             direction = shotResult.dir
         end
     end
-    local fromLook = directionFromLook(PlaceProfile._lastWorkLook)
-    if fromLook then
-        direction = fromLook
-    end
     return origin, direction, shotResult
 end
 
@@ -497,37 +451,13 @@ function PlaceProfile.ensureWeaponHooks()
         }
 
         local workLook = look
-        local silentPoint = nil
         pcall(function()
-            local silent = PlaceProfile.silentShot
-            local cam = workspace.CurrentCamera
-            workLook = silent and silent.normalizeLook(look, cam) or look
             for _, mod in ipairs(PlaceProfile._predictModifiers) do
                 local out = mod(weaponState, shotTime, flag1, workLook, flag2)
-                if type(out) == "table" then
-                    if out.look ~= nil then
-                        workLook = out.look
-                    end
-                    if out.aimPoint then
-                        silentPoint = out.aimPoint
-                    end
+                if type(out) == "table" and out.look ~= nil then
+                    workLook = out.look
                 end
             end
-            if silentPoint and cam then
-                PlaceProfile._lastSilentPoint = silentPoint
-                if silent then
-                    local shotOrigin = silent.resolveShotOrigin and silent.resolveShotOrigin(cam)
-                    workLook = silent.buildLookAtTarget(workLook, cam, silentPoint, shotOrigin)
-                else
-                    local combat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
-                    if combat and combat.aimLookTable then
-                        workLook = combat.aimLookTable(workLook, silentPoint, cam.CFrame.Position)
-                    end
-                end
-            else
-                PlaceProfile._lastSilentPoint = nil
-            end
-            PlaceProfile._lastWorkLook = workLook
         end)
 
         local okShot, shotOut = pcall(function()
@@ -554,11 +484,6 @@ function PlaceProfile.ensureWeaponHooks()
         end
         local shotResult = shotOut
         pcall(function()
-            local silent = PlaceProfile.silentShot
-            local cam = workspace.CurrentCamera
-            if silentPoint and type(shotResult) == "table" and silent then
-                silent.clampShotResult(shotResult, cam, silentPoint, shotResult.origin)
-            end
             local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
             queueDispatchShot(origin, direction, extra)
         end)
@@ -571,7 +496,7 @@ function PlaceProfile.ensureWeaponHooks()
             PlaceProfile._predictHooked = nil
         end)
     else
-        warn("[Audit] predictShot hook failed — silent/trigger/tracers will not run")
+        warn("[Audit] predictShot hook failed — tracers will not run")
     end
 end
 
@@ -585,52 +510,6 @@ function PlaceProfile.onShotFired(callback)
             PlaceProfile._shotCallbacks[idx] = nil
         end,
     }
-end
-
-function PlaceProfile.fireWeaponAt(worldPos)
-    PlaceProfile.ensureWeaponHooks()
-    local CWS = gameModules().ClientWeaponState
-    local ws = PlaceProfile.getWeaponState()
-    if not ws then
-        return false
-    end
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return false
-    end
-    local origin = cam.CFrame.Position
-    local template = PlaceProfile._lastShotArgs
-    local shotTime = template and template.shotTime or workspace:GetServerTimeNow()
-    local flag1 = template and template.flag1 or false
-    local flag2 = template and template.flag2 or false
-    local silent = PlaceProfile.silentShot
-    local baseLook = template and template.look or {}
-    local shotOrigin = silent and silent.resolveShotOrigin and silent.resolveShotOrigin(cam) or origin
-    local look = silent and silent.buildLookAtTarget(baseLook, cam, worldPos, shotOrigin) or baseLook
-    local AimCombat = nil
-    pcall(function()
-        AimCombat = getgenv().BetaAudit and getgenv().BetaAudit.aimCombat
-    end)
-    if not silent and AimCombat and AimCombat.aimLookTable then
-        look = AimCombat.aimLookTable(look, worldPos, origin)
-    end
-
-    for _, mod in ipairs(PlaceProfile._predictModifiers) do
-        local out = mod(ws, shotTime, flag1, look, flag2)
-        if type(out) == "table" then
-            if out.look then
-                look = out.look
-            end
-            if out.aimPoint and silent then
-                look = silent.buildLookAtTarget(look, cam, out.aimPoint, origin)
-            end
-        end
-    end
-
-    local ok = pcall(function()
-        CWS.predictShot(ws, shotTime, flag1, look, flag2)
-    end)
-    return ok
 end
 
 --- Replicate a client fire envelope (dev-approved testing). Prefer copying last live Fire args.

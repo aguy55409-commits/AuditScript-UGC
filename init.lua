@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.12.8"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.13.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -33,7 +33,6 @@ end
 local Config = import("Config/Default.lua")
 local HookUtil = import("Core/HookUtil.lua")
 local PlaceProfile = import("Config/PlaceProfile.lua")
-local SilentShot = import("Core/SilentShot.lua")
 
 PlaceProfile.setHookUtil(HookUtil)
 PlaceProfile.forceRestoreGameHooks()
@@ -49,8 +48,6 @@ local Visibility = import("Core/Visibility.lua")
 local PlayerRig = import("Core/PlayerRig.lua")
 local ReportLog = import("Core/ReportLog.lua")
 local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
-
-PlaceProfile.setSilentShot(SilentShot)
 
 local AuditEsp = import("Features/AuditEsp.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
@@ -76,7 +73,6 @@ local state = {
     config = Config,
     services = Services,
     placeProfile = PlaceProfile,
-    silentShot = SilentShot,
     localPlayer = localPlayer,
     team = TeamUtil.new(Services, PlaceProfile, Config),
     visibility = Visibility,
@@ -119,7 +115,7 @@ local function applyFeatures()
         state.weaponStyle:stop()
     end
     local a = Config.aim
-    if a and (a.aimbot or a.silent or a.trigger or a.spin) then
+    if a and (a.aimbot or a.spin) then
         state.aimCombat:start()
     else
         state.aimCombat:stop()
@@ -155,5 +151,5 @@ print(
     game.PlaceId,
     "hooks predict=",
     tostring(PlaceProfile._predictHooked),
-    "(lazy; Net.event only when silent on)"
+    "(lazy; Net.event only for net tap)"
 )

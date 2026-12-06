@@ -61,45 +61,7 @@ function UI.build(ctx)
         Default = state.config.aim.aimPart or "Head",
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
-    local AimRight = Tabs.Aim:AddRightGroupbox("Silent / trigger")
-    AimRight:AddToggle("SilentAim", {
-        Text = "Silent aim (redirect shots in FOV)",
-        Default = state.config.aim.silent,
-    })
-    AimRight:AddSlider("SilentFov", {
-        Text = "Silent FOV",
-        Default = state.config.aim.silentFov or 90,
-        Min = 15,
-        Max = 360,
-        Rounding = 0,
-    })
-    AimRight:AddToggle("SilentVisibleOnly", {
-        Text = "Silent visible only",
-        Default = state.config.aim.silentVisibleOnly,
-    })
-    AimRight:AddToggle("Triggerbot", {
-        Text = "Triggerbot",
-        Default = state.config.aim.trigger,
-    })
-    AimRight:AddSlider("TriggerFov", {
-        Text = "Trigger FOV",
-        Default = state.config.aim.triggerFov or 6,
-        Min = 1,
-        Max = 45,
-        Rounding = 1,
-    })
-    AimRight:AddToggle("TriggerVisibleOnly", {
-        Text = "Trigger visible only",
-        Default = state.config.aim.triggerVisibleOnly,
-    })
-    AimRight:AddSlider("TriggerCooldown", {
-        Text = "Trigger delay",
-        Default = (state.config.aim.triggerCooldown or 0.12) * 100,
-        Min = 50,
-        Max = 500,
-        Rounding = 0,
-        Suffix = "ms",
-    })
+    local AimRight = Tabs.Aim:AddRightGroupbox("Movement")
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -214,16 +176,9 @@ function UI.build(ctx)
             aim.aimbotFov = optVal("AimbotFov", aim.aimbotFov)
             aim.aimbotSmooth = optVal("AimbotSmooth", aim.aimbotSmooth)
             aim.aimVisibleOnly = toggleVal("AimVisibleOnly", aim.aimVisibleOnly)
-            aim.silent = toggleVal("SilentAim", aim.silent)
-            aim.silentFov = optVal("SilentFov", aim.silentFov)
-            aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
             aim.drawFov = toggleVal("DrawFov", aim.drawFov)
-            aim.trigger = toggleVal("Triggerbot", aim.trigger)
-            aim.triggerFov = optVal("TriggerFov", aim.triggerFov)
-            aim.triggerVisibleOnly = toggleVal("TriggerVisibleOnly", aim.triggerVisibleOnly)
             aim.spin = toggleVal("Spin", aim.spin)
             aim.spinSpeed = optVal("SpinSpeed", aim.spinSpeed)
-            aim.triggerCooldown = (optVal("TriggerCooldown", (aim.triggerCooldown or 0.12) * 100) or 120) / 100
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -252,11 +207,7 @@ function UI.build(ctx)
     local bindNames = {
         "Aimbot",
         "AimVisibleOnly",
-        "SilentAim",
-        "SilentVisibleOnly",
         "DrawFov",
-        "Triggerbot",
-        "TriggerVisibleOnly",
         "Spin",
         "AuditEsp",
         "SkeletonEsp",
@@ -277,10 +228,7 @@ function UI.build(ctx)
     if O then
         for _, name in ipairs({
             "AimbotFov",
-            "SilentFov",
             "AimbotSmooth",
-            "TriggerFov",
-            "TriggerCooldown",
             "AimPart",
             "SpinSpeed",
             "TracerDuration",
