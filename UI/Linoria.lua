@@ -157,9 +157,9 @@ function UI.build(ctx)
         Default = state.config.aim.triggerbot == true,
     })
     TriggerBox:AddSlider("TriggerbotDelay", {
-        Text = "Shot delay (ms)",
-        Default = state.config.aim.triggerbotDelayMs or 120,
-        Min = 40,
+        Text = "Throttle (0 = instant)",
+        Default = state.config.aim.triggerbotDelayMs or 0,
+        Min = 0,
         Max = 500,
         Rounding = 0,
     })
@@ -389,7 +389,7 @@ function UI.build(ctx)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
             aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
-            aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 120)
+            aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 0)
             aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly ~= false)
             local act = optVal("TriggerbotActivation", aim.triggerbotActivation or "Always")
             if type(act) == "string" then

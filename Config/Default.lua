@@ -94,7 +94,7 @@ return {
         recoilPullStrength = 0.82,
         recoilPullSpeed = 22,
         triggerbot = false,
-        triggerbotDelayMs = 120,
+        triggerbotDelayMs = 0,
         triggerbotVisibleOnly = true,
         triggerbotActivation = "Always",
     },

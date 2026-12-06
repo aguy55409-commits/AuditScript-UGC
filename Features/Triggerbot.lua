@@ -32,7 +32,7 @@ end
 
 function Triggerbot:_delay()
     local cfg = self:_cfg()
-    local ms = math.clamp(cfg and cfg.triggerbotDelayMs or 120, 40, 600)
+    local ms = math.clamp(cfg and cfg.triggerbotDelayMs or 0, 0, 600)
     return ms / 1000
 end
 
@@ -167,11 +167,14 @@ function Triggerbot:_tick()
         return
     end
 
-    local now = os.clock()
-    if now - self._lastShot < self:_delay() then
-        return
+    local throttle = self:_delay()
+    if throttle > 0 then
+        local now = os.clock()
+        if now - self._lastShot < throttle then
+            return
+        end
+        self._lastShot = now
     end
-    self._lastShot = now
     self:_shootAt(aimPos)
 end
 
@@ -189,7 +192,8 @@ function Triggerbot:start()
         pcall(profile.syncNetEventHook)
     end
     self._lastShot = 0
-    self._hb = self.app.services.RunService.Heartbeat:Connect(function()
+    local rs = self.app.services.RunService
+    self._hb = rs.RenderStepped:Connect(function()
         self:_tick()
     end)
 end
