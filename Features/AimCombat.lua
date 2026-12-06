@@ -89,7 +89,21 @@ function AimCombat.new(app)
         _spinYaw = nil,
         _fovAim = nil,
         _fovSilent = nil,
+        _activeSilentPoint = nil,
     }, AimCombat)
+end
+
+function AimCombat:getSilentAimPoint()
+    return self._activeSilentPoint
+end
+
+function AimCombat:_refreshSilentTarget()
+    local cfg = self.app.config.aim
+    if cfg and cfg.silent then
+        self._activeSilentPoint = self:_silentTarget()
+    else
+        self._activeSilentPoint = nil
+    end
 end
 
 function AimCombat:fovRadiusPx(fovDeg)
@@ -276,6 +290,7 @@ end
 
 function AimCombat:_render(dt)
     local cfg = self.app.config.aim
+    self:_refreshSilentTarget()
     self:_drawFov()
     if not cfg or not cfg.aimbot then
         return
@@ -317,6 +332,7 @@ end
 
 function AimCombat:_heartbeat(dt)
     self:_spinTick(dt)
+    self:_refreshSilentTarget()
     local cfg = self.app.config.aim
     if not cfg or not cfg.trigger then
         return
@@ -350,7 +366,7 @@ function AimCombat:start()
         self._predictMod = mod
         self._predictHandle = profile.addPredictModifier(mod)
     end
-    if cfg.aimbot or cfg.drawFov then
+    if cfg.aimbot or cfg.drawFov or cfg.silent then
         self._renderConn = self.app.services.RunService.RenderStepped:Connect(function(dt)
             self:_render(dt)
         end)

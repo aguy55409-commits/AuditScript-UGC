@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.10-silent"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.10.1-fix"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 

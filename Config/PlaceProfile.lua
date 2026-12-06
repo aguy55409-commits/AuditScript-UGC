@@ -64,6 +64,7 @@ local PlaceProfile = {
     _lastShotArgs = nil,
     _lastSilentPoint = nil,
     _lastShotDirection = nil,
+    _lastWorkLook = nil,
     silentShot = nil,
 }
 
@@ -131,16 +132,18 @@ function PlaceProfile._installNetHooks()
             local silent = PlaceProfile.silentShot
             local cam = workspace.CurrentCamera
             local aimPt = PlaceProfile._lastSilentPoint
-            local shotDir = PlaceProfile._lastShotDirection
-            if silent and cam then
+            if not aimPt then
+                local audit = getgenv().BetaAudit
+                local combat = audit and audit.aimCombat
+                if combat and combat.getSilentAimPoint then
+                    aimPt = combat:getSilentAimPoint()
+                end
+            end
+            local workLook = PlaceProfile._lastWorkLook
+            if silent and cam and aimPt then
                 for i = 1, #args do
                     if type(args[i]) == "table" then
-                        if aimPt then
-                            args[i] = silent.alignPayloadToAim(args[i], cam, aimPt)
-                        elseif typeof(shotDir) == "Vector3" then
-                            args[i].direction = shotDir
-                            args[i].dir = shotDir
-                        end
+                        args[i] = silent.mergeFirePayload(args[i], workLook, cam, aimPt)
                     end
                 end
             end
@@ -258,6 +261,8 @@ function PlaceProfile.ensureWeaponHooks()
             PlaceProfile._lastSilentPoint = nil
         end
 
+        PlaceProfile._lastWorkLook = workLook
+
         local shotResult = origPredict(
             weaponState,
             shotTime,
@@ -267,20 +272,9 @@ function PlaceProfile.ensureWeaponHooks()
             table.unpack(extraArgs, 1, extraArgs.n)
         )
 
-        if silentPoint and cam and type(shotResult) == "table" then
-            if silent then
-                silent.clampShotResult(shotResult, cam, silentPoint)
-            end
-            local dir = shotResult.direction or shotResult.dir
-            if typeof(dir) == "Vector3" then
-                PlaceProfile._lastShotDirection = dir
-            end
+        if silentPoint and type(shotResult) == "table" and silent then
+            silent.clampShotResult(shotResult, cam, silentPoint, shotResult.origin)
         end
-
-        task.defer(function()
-            PlaceProfile._lastSilentPoint = nil
-            PlaceProfile._lastShotDirection = nil
-        end)
 
         local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
         dispatchShot(origin, direction, extra)
