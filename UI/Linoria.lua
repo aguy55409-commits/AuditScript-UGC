@@ -90,15 +90,6 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = "ms",
     })
-    RageBox:AddToggle("Wallbang", {
-        Text = "Wallbang (no LOS check)",
-        Default = state.config.aim.wallbang,
-    })
-    RageBox:AddToggle("WallbangOnly", {
-        Text = "Wallbang only (hidden targets)",
-        Default = state.config.aim.wallbangOnly,
-    })
-
     local AimRight = Tabs.Aim:AddRightGroupbox("Movement")
     AimRight:AddToggle("Bhop", {
         Text = "Auto bhop (hold Space)",
@@ -230,8 +221,6 @@ function UI.build(ctx)
             aim.rageFov = optVal("RageFov", aim.rageFov)
             aim.rageAutoShoot = toggleVal("RageAutoShoot", aim.rageAutoShoot)
             aim.rageShootRate = (optVal("RageShootRate", (aim.rageShootRate or 0.09) * 1000) or 90) / 1000
-            aim.wallbang = toggleVal("Wallbang", aim.wallbang)
-            aim.wallbangOnly = toggleVal("WallbangOnly", aim.wallbangOnly)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -270,8 +259,6 @@ function UI.build(ctx)
         "NoSpread",
         "Rage",
         "RageAutoShoot",
-        "Wallbang",
-        "WallbangOnly",
         "Bhop",
         "AuditEsp",
         "SkeletonEsp",

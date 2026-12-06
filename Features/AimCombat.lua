@@ -62,7 +62,7 @@ function AimCombat:_requireVisible()
     if not cfg then
         return false
     end
-    if cfg.rage or cfg.wallbang or cfg.wallbangOnly then
+    if cfg.rage then
         return false
     end
     return cfg.aimVisibleOnly == true
@@ -91,9 +91,7 @@ function AimCombat:_pickTarget(fovDeg, visibleOnly, preferDistance)
                 local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
                 if ang <= fovRad then
                     local visible = self.app.visibility.canSeeCharacter(lp.Character, plr.Character)
-                    if cfg.wallbangOnly and visible then
-                        -- wallbang-only: skip line-of-sight targets
-                    elseif not visibleOnly or visible then
+                    if not visibleOnly or visible then
                         local score = preferDistance and (pos - origin).Magnitude or ang
                         if score < bestScore then
                             bestScore = score

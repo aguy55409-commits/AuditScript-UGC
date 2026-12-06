@@ -70,8 +70,6 @@ return {
         rageFov = 360,
         rageAutoShoot = true,
         rageShootRate = 0.09,
-        wallbang = false,
-        wallbangOnly = false,
         noSpread = false,
     },
     movement = {
