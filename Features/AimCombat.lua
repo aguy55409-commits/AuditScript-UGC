@@ -1,3 +1,5 @@
+local RAGE_CAM_STEP = "AuditRageCamera"
+
 local AimCombat = {}
 AimCombat.__index = AimCombat
 
@@ -41,6 +43,8 @@ function AimCombat.new(app)
         _fovRage = nil,
         _lastRageShot = 0,
         _savedCam = nil,
+        _rageCamBound = false,
+        _rageAimPos = nil,
     }, AimCombat)
 end
 
@@ -65,7 +69,29 @@ function AimCombat:_requireVisible()
     return cfg.aimVisibleOnly == true
 end
 
-function AimCombat:_pickTarget(fovDeg, visibleOnly, preferDistance)
+function AimCombat:_rageRequireVisible()
+    local cfg = self.app.config.aim
+    if not cfg then
+        return true
+    end
+    return cfg.rageVisibleOnly ~= false
+end
+
+function AimCombat:_canSeeTarget(lp, targetChar, aimPart)
+    if not self:_rageRequireVisible() and not self:_requireVisible() then
+        return true
+    end
+    local vis = self.app.visibility
+    if vis and vis.canSeeCharacterPart and aimPart then
+        return vis.canSeeCharacterPart(lp.Character, targetChar, aimPart)
+    end
+    if vis and vis.canSeeCharacter then
+        return vis.canSeeCharacter(lp.Character, targetChar)
+    end
+    return false
+end
+
+function AimCombat:_pickTarget(fovDeg, visibleOnly, preferDistance, forceVisible)
     local cfg = self.app.config.aim
     if not cfg then
         return nil, nil
@@ -75,10 +101,11 @@ function AimCombat:_pickTarget(fovDeg, visibleOnly, preferDistance)
     if not cam or not lp or not lp.Character then
         return nil, nil
     end
-    local fovRad = math.rad(fovDeg or 90)
+    local fovRad = math.rad(math.clamp(fovDeg or 90, 5, 360))
     local best, bestPos, bestScore = nil, nil, math.huge
     local look = cam.CFrame.LookVector
     local origin = cam.CFrame.Position
+    local needVis = forceVisible or visibleOnly
     for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
         if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character and isLivingCharacter(plr.Character) then
             local part = partForName(plr.Character, cfg.aimPart or "Head")
@@ -87,8 +114,7 @@ function AimCombat:_pickTarget(fovDeg, visibleOnly, preferDistance)
                 local dir = (pos - origin).Unit
                 local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
                 if ang <= fovRad then
-                    local visible = self.app.visibility.canSeeCharacter(lp.Character, plr.Character)
-                    if not visibleOnly or visible then
+                    if not needVis or self:_canSeeTarget(lp, plr.Character, part) then
                         local score = preferDistance and (pos - origin).Magnitude or ang
                         if score < bestScore then
                             bestScore = score
@@ -103,24 +129,14 @@ function AimCombat:_pickTarget(fovDeg, visibleOnly, preferDistance)
     return best, bestPos
 end
 
-function AimCombat:_rageRequireVisible()
-    local cfg = self.app.config.aim
-    if not cfg then
-        return true
-    end
-    if cfg.rageVisibleOnly == false then
-        return false
-    end
-    return true
-end
-
 function AimCombat:getRageTarget()
     local cfg = self.app.config.aim
     if not cfg or not cfg.rage then
         return nil, nil
     end
     local preferDist = cfg.ragePreferClosest ~= false
-    return self:_pickTarget(cfg.rageFov or 360, self:_rageRequireVisible(), preferDist)
+    local fov = math.clamp(cfg.rageFov or 90, 15, 360)
+    return self:_pickTarget(fov, false, preferDist, true)
 end
 
 function AimCombat:_ensureFovDraw()
@@ -170,7 +186,7 @@ function AimCombat:_drawFov()
     local center = cam.ViewportSize * 0.5
     if cfg.rage and self._fovRage then
         self._fovRage.Position = center
-        self._fovRage.Radius = self:fovRadiusPx(cfg.rageFov or 360)
+        self._fovRage.Radius = self:fovRadiusPx(cfg.rageFov or 90)
         self._fovRage.Visible = self._fovRage.Radius > 2
         if self._fovAim then
             self._fovAim.Visible = false
@@ -193,6 +209,7 @@ function AimCombat:_saveCamState(cam, hum)
     end
     self._savedCam = {
         cameraType = cam.CameraType,
+        cameraSubject = cam.CameraSubject,
         autoRotate = hum and hum.AutoRotate,
     }
 end
@@ -205,8 +222,13 @@ function AimCombat:_restoreCamState()
     local lp = self.app.localPlayer
     local hum = lp and lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
     pcall(function()
-        if cam and self._savedCam.cameraType then
-            cam.CameraType = self._savedCam.cameraType
+        if cam then
+            if self._savedCam.cameraType then
+                cam.CameraType = self._savedCam.cameraType
+            end
+            if self._savedCam.cameraSubject then
+                cam.CameraSubject = self._savedCam.cameraSubject
+            end
         end
     end)
     if hum and self._savedCam.autoRotate ~= nil then
@@ -228,22 +250,55 @@ function AimCombat:_rageThirdPerson(aimPos)
     self:_saveCamState(cam, hum)
     hum.AutoRotate = true
     cam.CameraType = Enum.CameraType.Scriptable
+    cam.CameraSubject = hum
 
     local dist = cfg.rageCamDistance or 14
     local hip = hum.HipHeight + (cfg.rageCamHeight or 1.25)
     local pivot = root.Position + Vector3.new(0, hip, 0)
     local focus = aimPos or (pivot + root.CFrame.LookVector * 12)
-    local away = pivot - focus
-    local flat = Vector3.new(away.X, 0, away.Z)
-    if flat.Magnitude < 0.05 then
-        flat = Vector3.new(-root.CFrame.LookVector.X, 0, -root.CFrame.LookVector.Z)
+    local back = root.CFrame.LookVector
+    local flat = Vector3.new(-back.X, 0, -back.Z)
+    if aimPos then
+        local toTarget = Vector3.new(aimPos.X - pivot.X, 0, aimPos.Z - pivot.Z)
+        if toTarget.Magnitude > 0.1 then
+            flat = -toTarget.Unit
+        end
     end
     if flat.Magnitude < 0.05 then
         flat = Vector3.new(0, 0, 1)
+    else
+        flat = flat.Unit
     end
-    flat = flat.Unit
     local camPos = pivot + flat * dist + Vector3.new(0, cfg.rageCamElev or 0.35, 0)
     cam.CFrame = CFrame.lookAt(camPos, focus)
+end
+
+function AimCombat:_bindRageCamera()
+    if self._rageCamBound then
+        return
+    end
+    self._rageCamBound = true
+    self.app.services.RunService:BindToRenderStep(
+        RAGE_CAM_STEP,
+        Enum.RenderPriority.Camera.Value + 2,
+        function()
+            local cfg = self.app.config.aim
+            if not cfg or not cfg.rage then
+                return
+            end
+            self:_rageThirdPerson(self._rageAimPos)
+        end
+    )
+end
+
+function AimCombat:_unbindRageCamera()
+    if not self._rageCamBound then
+        return
+    end
+    self._rageCamBound = false
+    pcall(function()
+        self.app.services.RunService:UnbindFromRenderStep(RAGE_CAM_STEP)
+    end)
 end
 
 function AimCombat:_simulateFire()
@@ -285,13 +340,16 @@ function AimCombat:_render(dt)
         return
     end
     if cfg.rage then
+        self:_bindRageCamera()
         local _, aimPos = self:getRageTarget()
-        self:_rageThirdPerson(aimPos)
+        self._rageAimPos = aimPos
         if aimPos then
             self:_tryRageShoot(aimPos)
         end
         return
     end
+    self._rageAimPos = nil
+    self:_unbindRageCamera()
     self:_restoreCamState()
     if not cfg.aimbot then
         return
@@ -300,7 +358,7 @@ function AimCombat:_render(dt)
     if not cam then
         return
     end
-    local _, aimPos = self:_pickTarget(cfg.aimbotFov or 90, self:_requireVisible(), false)
+    local _, aimPos = self:_pickTarget(cfg.aimbotFov or 90, self:_requireVisible(), false, false)
     if not aimPos then
         return
     end
@@ -348,10 +406,15 @@ function AimCombat:start()
             self:_spinTick(dt)
         end)
     end
+    if cfg.rage then
+        self:_bindRageCamera()
+    end
 end
 
 function AimCombat:stop()
     self:_hideFovDraw()
+    self._rageAimPos = nil
+    self:_unbindRageCamera()
     self:_restoreCamState()
     if self._renderConn then
         self._renderConn:Disconnect()

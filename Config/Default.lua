@@ -87,7 +87,7 @@ return {
         spin = false,
         spinSpeed = 24,
         rage = false,
-        rageFov = 360,
+        rageFov = 90,
         rageAutoShoot = true,
         rageShootRate = 0.09,
         rageCamDistance = 14,

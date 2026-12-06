@@ -73,7 +73,7 @@ function UI.build(ctx)
     })
     RageBox:AddSlider("RageFov", {
         Text = "Rage FOV",
-        Default = state.config.aim.rageFov or 360,
+        Default = state.config.aim.rageFov or 90,
         Min = 30,
         Max = 360,
         Rounding = 0,
