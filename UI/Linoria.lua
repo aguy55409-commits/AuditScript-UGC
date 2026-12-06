@@ -102,12 +102,6 @@ function UI.build(ctx)
         Rounding = 0,
     })
 
-    local WallbangBox = Tabs.Aim:AddLeftGroupbox("Wallbang")
-    WallbangBox:AddToggle("Wallbang", {
-        Text = "Shoot through walls (server Fire)",
-        Default = state.config.aim.wallbang,
-    })
-
     local MoveBox = Tabs.Movement:AddLeftGroupbox("HUD & speed")
     MoveBox:AddToggle("SpeedHud", {
         Text = "Speed readout",
@@ -372,7 +366,6 @@ function UI.build(ctx)
             aim.silentAim = toggleVal("SilentAim", aim.silentAim)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
-            aim.wallbang = toggleVal("Wallbang", aim.wallbang)
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -452,7 +445,6 @@ function UI.build(ctx)
         "DrawFov",
         "Spin",
         "RecoilPull",
-        "Wallbang",
         "SilentAim",
         "SilentVisibleOnly",
         "WalkSpeedBoost",

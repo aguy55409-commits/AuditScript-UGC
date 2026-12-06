@@ -93,7 +93,6 @@ return {
         recoilPull = false,
         recoilPullStrength = 0.82,
         recoilPullSpeed = 22,
-        wallbang = false,
     },
     report = {
         autoStamp = true,

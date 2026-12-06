@@ -88,14 +88,6 @@ function SilentAim:prepareServerFire(payload)
     if not self:_enabled() or type(payload) ~= "table" then
         return payload
     end
-    local profile = self.app.placeProfile
-    local cfg = self:_cfg()
-    if cfg and cfg.wallbang then
-        local wctx = profile and profile._pendingWallbang
-        if wctx and wctx.hit then
-            return payload
-        end
-    end
     local cache = self.app.aimTargetCache
     if cache and cache.clear then
         cache.clear()
@@ -106,26 +98,15 @@ function SilentAim:prepareServerFire(payload)
     if not ctx then
         return payload
     end
-    if cfg and cfg.wallbang then
-        local patcher = self.app.wallbangFire
-        if patcher and patcher.apply then
-            return patcher.apply(payload, ctx)
-        end
-    else
-        local patch = self.app.fireAimPatch
-        if patch and patch.applyToPayload then
-            patch.applyToPayload(payload, pos, ctx.origin)
-        end
+    local patch = self.app.fireAimPatch
+    if patch and patch.applyToPayload then
+        patch.applyToPayload(payload, pos, ctx.origin)
     end
     return payload
 end
 
 function SilentAim:_onPredict(_ws, _t, _f1, look, _f2)
     if not self:_enabled() then
-        return
-    end
-    local profile = self.app.placeProfile
-    if profile and profile._pendingWallbang and profile._pendingWallbang.hitPos then
         return
     end
     local _, targetPos = self:pickTarget()

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-AUDIT_VERSION = "audit-0.24.2"
+AUDIT_VERSION = "audit-0.24.3"
 ROOT_NAME = "AuditScript"
 AUDIT = Path(__file__).resolve().parents[1]
 REL_FILES = [
@@ -19,11 +19,9 @@ REL_FILES = [
     "Core/TargetSelect.lua",
     "Core/AimTargetCache.lua",
     "Core/FireRateHook.lua",
-    "Core/PierceRaycast.lua",
     "Core/CombatRemotes.lua",
     "Core/FirePayloadUtil.lua",
     "Core/FireAimPatch.lua",
-    "Core/WallbangFire.lua",
     "Core/MaterialPresets.lua",
     "Core/Services.lua",
     "Core/TeamUtil.lua",
@@ -35,7 +33,6 @@ REL_FILES = [
     "Features/AimCombat.lua",
     "Features/OffScreen.lua",
     "Features/RecoilPull.lua",
-    "Features/Wallbang.lua",
     "Features/SilentAim.lua",
     "Features/Movement.lua",
     "Features/Chams.lua",

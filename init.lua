@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.24.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.24.3"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -50,12 +50,10 @@ local ReportLog = import("Core/ReportLog.lua")
 local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
 local AimUtil = import("Core/AimUtil.lua")
 local FireRateHook = import("Core/FireRateHook.lua")
-local PierceRaycast = import("Core/PierceRaycast.lua")
 local CombatRemotes = import("Core/CombatRemotes.lua")
 local FirePayloadUtil = import("Core/FirePayloadUtil.lua")
 local FireAimPatch = import("Core/FireAimPatch.lua")
 local AimTargetCache = import("Core/AimTargetCache.lua")
-local WallbangFire = import("Core/WallbangFire.lua")
 local TargetSelect = import("Core/TargetSelect.lua")
 local MaterialPresets = import("Core/MaterialPresets.lua")
 
@@ -64,7 +62,6 @@ PlaceProfile.setAimUtil(AimUtil)
 local AuditEsp = import("Features/AuditEsp.lua")
 local OffScreen = import("Features/OffScreen.lua")
 local RecoilPull = import("Features/RecoilPull.lua")
-local Wallbang = import("Features/Wallbang.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local SilentAim = import("Features/SilentAim.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
@@ -106,9 +103,6 @@ local state = {
     viewmodelUtil = ViewmodelUtil,
     aimUtil = AimUtil,
     fireRateHook = FireRateHook,
-    pierceRaycast = PierceRaycast,
-    wallbangFire = WallbangFire,
-    wallbangFireModule = WallbangFire,
     hookUtil = HookUtil,
     targetSelect = TargetSelect,
     combatRemotes = CombatRemotes,
@@ -130,7 +124,6 @@ state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.recoilPull = RecoilPull.new(state)
-state.wallbang = Wallbang.new(state)
 state.silentAim = SilentAim.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
@@ -201,17 +194,12 @@ local function applyFeatures()
     else
         state.recoilPull:stop()
     end
-    if a and a.wallbang then
-        state.wallbang:start()
-    else
-        state.wallbang:stop()
-    end
     if a and a.silentAim then
         state.silentAim:start()
     else
         state.silentAim:stop()
     end
-    if a and (a.silentAim or a.wallbang or a.recoilPull) then
+    if a and (a.silentAim or a.recoilPull) then
         pcall(PlaceProfile.ensureWeaponHooks)
     end
     if PlaceProfile.syncNetEventHook then
@@ -231,7 +219,6 @@ local function shutdown()
     state.fullbright:stop()
     state.aimCombat:stop()
     state.recoilPull:stop()
-    state.wallbang:stop()
     state.silentAim:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
@@ -258,5 +245,5 @@ print(
     game.PlaceId,
     "hooks predict=",
     tostring(PlaceProfile._predictHooked),
-    "(lazy; Fire RemoteEvent hook when silent/wallbang on)"
+    "(lazy; Fire hook when silent aim on)"
 )

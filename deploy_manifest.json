@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.24.2",
+  "version": "audit-0.24.3",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -13,11 +13,9 @@
     "Core/TargetSelect.lua",
     "Core/AimTargetCache.lua",
     "Core/FireRateHook.lua",
-    "Core/PierceRaycast.lua",
     "Core/CombatRemotes.lua",
     "Core/FirePayloadUtil.lua",
     "Core/FireAimPatch.lua",
-    "Core/WallbangFire.lua",
     "Core/MaterialPresets.lua",
     "Core/Services.lua",
     "Core/TeamUtil.lua",
@@ -29,7 +27,6 @@
     "Features/AimCombat.lua",
     "Features/OffScreen.lua",
     "Features/RecoilPull.lua",
-    "Features/Wallbang.lua",
     "Features/SilentAim.lua",
     "Features/Movement.lua",
     "Features/Chams.lua",

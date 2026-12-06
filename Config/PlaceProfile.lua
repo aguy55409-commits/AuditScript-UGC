@@ -165,7 +165,7 @@ local function combatFirePatchOn()
     if not cfg then
         return false
     end
-    return cfg.wallbang == true or cfg.silentAim == true
+    return cfg.silentAim == true
 end
 
 local function patchOneFirePayload(audit, payload)
@@ -177,10 +177,6 @@ local function patchOneFirePayload(audit, payload)
         return
     end
     local cfg = audit.config.aim
-    local wb = audit.wallbang
-    if cfg.wallbang and wb and wb.prepareServerFire then
-        wb:prepareServerFire(payload)
-    end
     local sa = audit.silentAim
     if cfg.silentAim and sa and sa.prepareServerFire then
         sa:prepareServerFire(payload)
