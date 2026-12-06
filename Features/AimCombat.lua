@@ -41,6 +41,7 @@ function AimCombat.new(app)
         _fovRage = nil,
         _lastRageShot = 0,
         _spreadHandle = nil,
+        _savedCam = nil,
     }, AimCombat)
 end
 
@@ -60,9 +61,6 @@ end
 function AimCombat:_requireVisible()
     local cfg = self.app.config.aim
     if not cfg then
-        return false
-    end
-    if cfg.rage then
         return false
     end
     return cfg.aimVisibleOnly == true
@@ -111,7 +109,7 @@ function AimCombat:getRageTarget()
     if not cfg or not cfg.rage then
         return nil, nil
     end
-    return self:_pickTarget(cfg.rageFov or 360, self:_requireVisible(), true)
+    return self:_pickTarget(cfg.rageFov or 360, true, true)
 end
 
 function AimCombat:_ensureFovDraw()
@@ -178,21 +176,75 @@ function AimCombat:_drawFov()
     end
 end
 
-function AimCombat:_aimCameraAt(aimPos, instant)
-    local cam = workspace.CurrentCamera
-    if not cam or not aimPos then
+function AimCombat:_saveCamState(cam, hum)
+    if self._savedCam then
         return
     end
-    local cur = cam.CFrame
-    local goal = CFrame.lookAt(cur.Position, aimPos)
-    if instant then
-        cam.CFrame = goal
-    else
-        local cfg = self.app.config.aim
-        local smooth = math.clamp(cfg.aimbotSmooth or 12, 1, 100)
-        local alpha = math.clamp(0.016 * smooth, 0, 1)
-        cam.CFrame = cur:Lerp(goal, alpha)
+    self._savedCam = {
+        cameraType = cam.CameraType,
+        autoRotate = hum and hum.AutoRotate,
+    }
+end
+
+function AimCombat:_restoreCamState()
+    if not self._savedCam then
+        return
     end
+    local cam = workspace.CurrentCamera
+    local lp = self.app.localPlayer
+    local hum = lp and lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+    pcall(function()
+        if cam and self._savedCam.cameraType then
+            cam.CameraType = self._savedCam.cameraType
+        end
+    end)
+    if hum and self._savedCam.autoRotate ~= nil then
+        hum.AutoRotate = self._savedCam.autoRotate
+    end
+    self._savedCam = nil
+end
+
+function AimCombat:_rageThirdPerson(aimPos)
+    local cfg = self.app.config.aim
+    local lp = self.app.localPlayer
+    local char = lp and lp.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local cam = workspace.CurrentCamera
+    if not hum or not root or not cam then
+        return
+    end
+    self:_saveCamState(cam, hum)
+    hum.AutoRotate = true
+    cam.CameraType = Enum.CameraType.Scriptable
+
+    local dist = cfg.rageCamDistance or 14
+    local hip = hum.HipHeight + 1.25
+    local pivot = root.Position + Vector3.new(0, hip, 0)
+    local focus = aimPos or (pivot + root.CFrame.LookVector * 12)
+    local away = pivot - focus
+    local flat = Vector3.new(away.X, 0, away.Z)
+    if flat.Magnitude < 0.05 then
+        flat = Vector3.new(-root.CFrame.LookVector.X, 0, -root.CFrame.LookVector.Z)
+    end
+    if flat.Magnitude < 0.05 then
+        flat = Vector3.new(0, 0, 1)
+    end
+    flat = flat.Unit
+    local camPos = pivot + flat * dist + Vector3.new(0, 0.35, 0)
+    cam.CFrame = CFrame.lookAt(camPos, focus)
+end
+
+function AimCombat:_simulateFire()
+    local ok = pcall(function()
+        local vim = game:GetService("VirtualInputManager")
+        local cam = workspace.CurrentCamera
+        local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+        local x, y = vp.X * 0.5, vp.Y * 0.5
+        vim:SendMouseButtonEvent(x, y, 0, true, game, 1)
+        vim:SendMouseButtonEvent(x, y, 0, false, game, 1)
+    end)
+    return ok
 end
 
 function AimCombat:_tryRageShoot(aimPos)
@@ -205,8 +257,12 @@ function AimCombat:_tryRageShoot(aimPos)
     if now - self._lastRageShot < rate then
         return
     end
-    local profile = self.app.placeProfile
-    if profile.fireAt and profile.fireAt(aimPos) then
+    local fired = self:_simulateFire()
+    if not fired then
+        local profile = self.app.placeProfile
+        fired = profile and profile.fireAt and profile.fireAt(aimPos)
+    end
+    if fired then
         self._lastRageShot = now
     end
 end
@@ -217,19 +273,20 @@ function AimCombat:_render(dt)
     if not cfg then
         return
     end
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return
-    end
     if cfg.rage then
         local _, aimPos = self:getRageTarget()
+        self:_rageThirdPerson(aimPos)
         if aimPos then
-            self:_aimCameraAt(aimPos, true)
             self:_tryRageShoot(aimPos)
         end
         return
     end
+    self:_restoreCamState()
     if not cfg.aimbot then
+        return
+    end
+    local cam = workspace.CurrentCamera
+    if not cam then
         return
     end
     local _, aimPos = self:_pickTarget(cfg.aimbotFov or 90, self:_requireVisible(), false)
@@ -263,7 +320,7 @@ function AimCombat:_spinTick(dt)
     root.CFrame = CFrame.new(pos) * CFrame.Angles(0, self._spinYaw, 0)
 end
 
-function AimCombat:_spreadModifier(ws, shotTime, flag1, look, flag2)
+function AimCombat:_spreadModifier(ws)
     local SpreadUtil = self.app.spreadUtil
     if SpreadUtil and SpreadUtil.configOn() then
         SpreadUtil.zeroWeaponState(ws)
@@ -279,10 +336,9 @@ function AimCombat:_bindSpread()
     if not profile.addPredictModifier then
         return
     end
-    local fn = function(...)
-        return self:_spreadModifier(...)
+    local fn = function(ws)
+        return self:_spreadModifier(ws)
     end
-    self._spreadMod = fn
     self._spreadHandle = profile.addPredictModifier(fn)
     profile.ensureWeaponHooks()
 end
@@ -327,6 +383,7 @@ end
 
 function AimCombat:stop()
     self:_hideFovDraw()
+    self:_restoreCamState()
     self:_unbindSpread()
     if self._renderConn then
         self._renderConn:Disconnect()

@@ -483,7 +483,11 @@ function PlaceProfile.ensureWeaponHooks()
         end)
         PlaceProfile._inPredictShot = false
         if not okShot then
-            warn("[Audit] predictShot forward failed:", shotOut)
+            local now = os.clock()
+            if now - (PlaceProfile._lastPredictWarn or 0) > 2 then
+                PlaceProfile._lastPredictWarn = now
+                warn("[Audit] predictShot forward failed:", shotOut)
+            end
             return origPredict(
                 weaponState,
                 shotTime,
@@ -511,8 +515,25 @@ function PlaceProfile.ensureWeaponHooks()
     end
 end
 
+local function hasLookFields(look)
+    if type(look) ~= "table" then
+        return false
+    end
+    for _ in pairs(look) do
+        return true
+    end
+    return false
+end
+
 function PlaceProfile.fireAt(worldPos)
     if typeof(worldPos) ~= "Vector3" then
+        return false
+    end
+    if PlaceProfile._inPredictShot then
+        return false
+    end
+    local template = PlaceProfile._lastShotArgs
+    if not template or not hasLookFields(template.look) then
         return false
     end
     PlaceProfile.ensureWeaponHooks()
@@ -521,24 +542,43 @@ function PlaceProfile.fireAt(worldPos)
     if not ws then
         return false
     end
+    if type(CWS.canFire) == "function" then
+        local canOk, canFire = pcall(CWS.canFire, ws)
+        if canOk and canFire == false then
+            return false
+        end
+    end
     local cam = workspace.CurrentCamera
     if not cam then
         return false
     end
-    local template = PlaceProfile._lastShotArgs
-    local shotTime = workspace:GetServerTimeNow()
-    local flag1 = template and template.flag1 or false
-    local flag2 = template and template.flag2 or false
-    local baseLook = template and template.look or {}
+    local audit = getgenv().BetaAudit
     local aimUtil = PlaceProfile._aimUtil
-    local look = aimUtil and aimUtil.lookAtPosition(cam, worldPos, baseLook)
-        or baseLook
-    if PlaceProfile._inPredictShot then
-        return false
+    local look
+    if table.clone then
+        look = table.clone(template.look)
+    else
+        look = {}
+        for k, v in pairs(template.look) do
+            look[k] = v
+        end
     end
-    local ok = pcall(function()
-        CWS.predictShot(ws, shotTime, flag1, look, flag2)
+    if aimUtil and aimUtil.patchLookAt then
+        aimUtil.patchLookAt(cam, worldPos, look, audit)
+    elseif aimUtil and aimUtil.lookAtPosition then
+        look = aimUtil.lookAtPosition(cam, worldPos, look, audit)
+    end
+    local shotTime = workspace:GetServerTimeNow()
+    local ok, err = pcall(function()
+        CWS.predictShot(ws, shotTime, template.flag1, look, template.flag2)
     end)
+    if not ok then
+        local now = os.clock()
+        if now - (PlaceProfile._lastFireAtWarn or 0) > 2 then
+            PlaceProfile._lastFireAtWarn = now
+            warn("[Audit] fireAt failed:", err)
+        end
+    end
     return ok
 end
 

@@ -70,6 +70,7 @@ return {
         rageFov = 360,
         rageAutoShoot = true,
         rageShootRate = 0.09,
+        rageCamDistance = 14,
         noSpread = false,
     },
     movement = {
