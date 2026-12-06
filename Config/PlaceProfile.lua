@@ -154,14 +154,42 @@ local function captureAuditOrigNetEvent()
     return g.AUDIT_ORIG.netEvent
 end
 
-local function wallbangNetPatchOn()
+local function combatFirePatchOn()
     local audit = getgenv().BetaAudit
     local cfg = audit and audit.config and audit.config.aim
-    return cfg and cfg.wallbang == true
+    if not cfg then
+        return false
+    end
+    return cfg.wallbang == true or cfg.silentAim == true
+end
+
+local function patchFirePayload(args)
+    local audit = getgenv().BetaAudit
+    if not audit then
+        return
+    end
+    local profile = audit.placeProfile
+    for i = 1, #args do
+        if type(args[i]) ~= "table" then
+            continue
+        end
+        local payload = args[i]
+        local wctx = profile and profile._pendingWallbang
+        local wb = audit.wallbang
+        if wctx and wctx.hit and wb and wb.prepareServerFire then
+            payload = wb:prepareServerFire(payload) or payload
+        else
+            local sa = audit.silentAim
+            if sa and sa.prepareServerFire then
+                payload = sa:prepareServerFire(payload) or payload
+            end
+        end
+        args[i] = payload
+    end
 end
 
 local function netHookNeeded()
-    if wallbangNetPatchOn() then
+    if combatFirePatchOn() then
         return true
     end
     for _, listener in ipairs(PlaceProfile._netListeners) do
@@ -209,17 +237,12 @@ function PlaceProfile.ensureNetEventHook()
         PlaceProfile._inNetEvent = true
         local args = { ... }
         if netIdEqual(netId, fireId) then
-            if wallbangNetPatchOn() then
-                local audit = getgenv().BetaAudit
-                local wb = audit and audit.wallbang
-                for i = 1, #args do
-                    if type(args[i]) == "table" and wb and wb.prepareServerFire then
-                        args[i] = wb:prepareServerFire(args[i]) or args[i]
-                    end
-                end
+            if combatFirePatchOn() then
+                patchFirePayload(args)
             end
             PlaceProfile._lastFireArgs = args
             PlaceProfile._pendingWallbang = nil
+            PlaceProfile._pendingSilentAim = nil
         end
         for _, listener in ipairs(PlaceProfile._netListeners) do
             pcall(listener, netId, table.unpack(args))
@@ -364,7 +387,9 @@ function PlaceProfile.vectorsFromShotPayload(payload)
         origin = cam.CFrame.Position
     end
     if typeof(direction) ~= "Vector3" then
-        if type(payload.x) == "number" then
+        if typeof(payload.aimDir) == "Vector3" then
+            direction = payload.aimDir
+        elseif type(payload.x) == "number" then
             direction = Vector3.new(payload.x, payload.y or 0, payload.z or 0)
         elseif type(payload.lookX) == "number" then
             direction = Vector3.new(payload.lookX, payload.lookY or 0, payload.lookZ or 0)
@@ -481,6 +506,12 @@ function PlaceProfile.ensureWeaponHooks()
             flag2 = flag2,
         }
 
+        local audit = getgenv().BetaAudit
+        local ns = audit and audit.noSpreadHook
+        if ns and ns.zeroWeaponBloom and audit.config and audit.config.aim and audit.config.aim.noSpread then
+            pcall(ns.zeroWeaponBloom, weaponState)
+        end
+
         local workLook = look
         pcall(function()
             for _, mod in ipairs(PlaceProfile._predictModifiers) do
@@ -518,6 +549,16 @@ function PlaceProfile.ensureWeaponHooks()
             )
         end
         local shotResult = shotOut
+        if audit and audit.config and audit.config.aim and audit.config.aim.noSpread then
+            pcall(function()
+                if ns and ns.zeroWeaponBloom then
+                    ns.zeroWeaponBloom(weaponState)
+                end
+                if type(shotResult) == "table" and shotResult.bloom ~= nil then
+                    shotResult.bloom = 0
+                end
+            end)
+        end
         pcall(function()
             local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
             queueDispatchShot(origin, direction, extra)
@@ -574,9 +615,16 @@ function PlaceProfile.invokePredictShot()
     local cam = workspace.CurrentCamera
     local aimUtil = PlaceProfile._aimUtil
     local attempts = {}
+    local silent = audit and audit.silentAim
+    local _, silentPos = silent and silent.pickTarget and silent:pickTarget() or nil
     if aimUtil and cam then
         local baseLook = template and template.look
-        local look = aimUtil.syncLookToCamera(cam, baseLook, audit)
+        local look
+        if typeof(silentPos) == "Vector3" and aimUtil.lookAtPosition then
+            look = aimUtil.lookAtPosition(cam, silentPos, baseLook, audit)
+        else
+            look = aimUtil.syncLookToCamera(cam, baseLook, audit)
+        end
         if template then
             table.insert(attempts, function()
                 return CWS.predictShot(ws, shotTime, template.flag1, look, template.flag2)

@@ -63,6 +63,30 @@ function UI.build(ctx)
         Default = state.config.aim.aimPart or "Head",
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
+
+    local SilentBox = Tabs.Aim:AddLeftGroupbox("Silent aim")
+    SilentBox:AddToggle("SilentAim", {
+        Text = "Silent aim (server aimDir)",
+        Default = state.config.aim.silentAim,
+    })
+    SilentBox:AddSlider("SilentAimFov", {
+        Text = "Silent FOV",
+        Default = state.config.aim.silentAimFov or 120,
+        Min = 15,
+        Max = 360,
+        Rounding = 0,
+    })
+    SilentBox:AddToggle("SilentVisibleOnly", {
+        Text = "Silent visible only",
+        Default = state.config.aim.silentVisibleOnly == true,
+    })
+
+    local SpreadBox = Tabs.Aim:AddLeftGroupbox("Spread")
+    SpreadBox:AddToggle("NoSpread", {
+        Text = "No spread",
+        Default = state.config.aim.noSpread,
+    })
+
     local RecoilBox = Tabs.Aim:AddLeftGroupbox("Recoil")
     RecoilBox:AddToggle("RecoilPull", {
         Text = "Recoil pull (pulldown)",
@@ -368,6 +392,10 @@ function UI.build(ctx)
             aim.recoilPull = toggleVal("RecoilPull", aim.recoilPull)
             aim.recoilPullStrength = (optVal("RecoilPullStrength", (aim.recoilPullStrength or 0.82) * 100) or 82) / 100
             aim.recoilPullSpeed = optVal("RecoilPullSpeed", aim.recoilPullSpeed or 22)
+            aim.silentAim = toggleVal("SilentAim", aim.silentAim)
+            aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
+            aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
+            aim.noSpread = toggleVal("NoSpread", aim.noSpread)
             aim.wallbang = toggleVal("Wallbang", aim.wallbang)
             aim.rapidFire = toggleVal("RapidFire", aim.rapidFire)
             aim.rapidFireRate = optVal("RapidFireRate", aim.rapidFireRate or 22)
@@ -452,6 +480,9 @@ function UI.build(ctx)
         "Spin",
         "RecoilPull",
         "Wallbang",
+        "SilentAim",
+        "SilentVisibleOnly",
+        "NoSpread",
         "RapidFire",
         "RapidFireMacro",
         "WalkSpeedBoost",

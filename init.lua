@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.19.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.20.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -52,6 +52,8 @@ local AimUtil = import("Core/AimUtil.lua")
 local FireRateHook = import("Core/FireRateHook.lua")
 local PierceRaycast = import("Core/PierceRaycast.lua")
 local WallbangFire = import("Core/WallbangFire.lua")
+local TargetSelect = import("Core/TargetSelect.lua")
+local NoSpreadHook = import("Core/NoSpreadHook.lua")
 local MaterialPresets = import("Core/MaterialPresets.lua")
 
 PlaceProfile.setAimUtil(AimUtil)
@@ -62,6 +64,7 @@ local RecoilPull = import("Features/RecoilPull.lua")
 local Wallbang = import("Features/Wallbang.lua")
 local RapidFire = import("Features/RapidFire.lua")
 local AimCombat = import("Features/AimCombat.lua")
+local SilentAim = import("Features/SilentAim.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
 local Chams = import("Features/Chams.lua")
 local Crosshair = import("Features/Crosshair.lua")
@@ -105,6 +108,8 @@ local state = {
     wallbangFire = WallbangFire,
     wallbangFireModule = WallbangFire,
     hookUtil = HookUtil,
+    targetSelect = TargetSelect,
+    noSpreadHook = NoSpreadHook,
     materialPresets = MaterialPresets,
 }
 
@@ -121,7 +126,10 @@ state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.recoilPull = RecoilPull.new(state)
 state.wallbang = Wallbang.new(state)
+state.silentAim = SilentAim.new(state)
 state.rapidFire = RapidFire.new(state)
+
+pcall(NoSpreadHook.install)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
@@ -196,6 +204,14 @@ local function applyFeatures()
     else
         state.wallbang:stop()
     end
+    if a and a.silentAim then
+        state.silentAim:start()
+    else
+        state.silentAim:stop()
+    end
+    if a and a.noSpread then
+        pcall(NoSpreadHook.install)
+    end
     if a and a.rapidFire then
         state.rapidFire:start()
     else
@@ -218,7 +234,9 @@ local function shutdown()
     state.aimCombat:stop()
     state.recoilPull:stop()
     state.wallbang:stop()
+    state.silentAim:stop()
     state.rapidFire:stop()
+    pcall(NoSpreadHook.uninstall)
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

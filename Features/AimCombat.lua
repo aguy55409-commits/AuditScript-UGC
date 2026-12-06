@@ -1,36 +1,6 @@
 local AimCombat = {}
 AimCombat.__index = AimCombat
 
-local function partForName(character, name)
-    if not character then
-        return nil
-    end
-    if name == "Head" then
-        return character:FindFirstChild("Head")
-    end
-    if name == "Torso" or name == "UpperTorso" then
-        return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
-    end
-    return character:FindFirstChild("HumanoidRootPart")
-end
-
-local function isLivingCharacter(character)
-    if not character then
-        return false
-    end
-    local hum = character:FindFirstChildOfClass("Humanoid")
-    if not hum or hum.Health <= 0 then
-        return false
-    end
-    local ok, state = pcall(function()
-        return hum:GetState()
-    end)
-    if ok and state == Enum.HumanoidStateType.Dead then
-        return false
-    end
-    return true
-end
-
 function AimCombat.new(app)
     return setmetatable({
         app = app,
@@ -62,54 +32,17 @@ function AimCombat:_requireVisible()
     return cfg.aimVisibleOnly == true
 end
 
-function AimCombat:_canSeeTarget(lp, targetChar, aimPart)
-    if not self:_requireVisible() then
-        return true
-    end
-    local vis = self.app.visibility
-    if vis and vis.canSeeCharacterPart and aimPart then
-        return vis.canSeeCharacterPart(lp.Character, targetChar, aimPart)
-    end
-    if vis and vis.canSeeCharacter then
-        return vis.canSeeCharacter(lp.Character, targetChar)
-    end
-    return false
-end
-
 function AimCombat:_pickTarget(fovDeg, visibleOnly)
+    local ts = self.app.targetSelect
+    if not ts or not ts.pickBest then
+        return nil, nil
+    end
     local cfg = self.app.config.aim
-    if not cfg then
-        return nil, nil
-    end
-    local lp = self.app.localPlayer
-    local cam = workspace.CurrentCamera
-    if not cam or not lp or not lp.Character then
-        return nil, nil
-    end
-    local fovRad = math.rad(math.clamp(fovDeg or 90, 5, 360))
-    local best, bestPos, bestScore = nil, nil, math.huge
-    local look = cam.CFrame.LookVector
-    local origin = cam.CFrame.Position
-    for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
-        if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character and isLivingCharacter(plr.Character) then
-            local part = partForName(plr.Character, cfg.aimPart or "Head")
-            if part then
-                local pos = part.Position
-                local dir = (pos - origin).Unit
-                local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
-                if ang <= fovRad then
-                    if not visibleOnly or self:_canSeeTarget(lp, plr.Character, part) then
-                        if ang < bestScore then
-                            bestScore = ang
-                            best = plr
-                            bestPos = pos
-                        end
-                    end
-                end
-            end
-        end
-    end
-    return best, bestPos
+    return ts.pickBest(self.app, {
+        fovDeg = fovDeg,
+        visibleOnly = visibleOnly,
+        aimPart = cfg and cfg.aimPart,
+    })
 end
 
 function AimCombat:_ensureFovDraw()

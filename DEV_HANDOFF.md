@@ -50,10 +50,22 @@
 
 ```powershell
 python tools/bundle_for_potassium.py
-# then execute tools/args_deploy_audit.json via Potassium
+python tools/potassium_call.py list_clients
+python tools/potassium_call.py execute_script tools/args_deploy_audit.json
 ```
 
-Ensure Roblox client PID in `args_deploy_audit.json` matches the connected Potassium client (`list_clients`).
+Set `pid` in `tools/args_deploy_audit.json` to the connected client from `list_clients`.
+
+## Script dump (UGC combat reverse)
+
+With Roblox in the UGC place and Potassium attached:
+
+```powershell
+python tools/potassium_run.py dump_ugc_combat.json 45000
+python tools/potassium_run.py pull_ugc_dump.json 20000 > dumps/potassium_pull_console.txt
+```
+
+Decompiled modules land in the executor workspace under `UGCDump/` (237 `Shared` modules). Fire payload shape is documented in `dumps/UGC_FIRE_SCHEMA.md` (`aimDir` + `origin`, not hit positions).
 
 ## Report export
 

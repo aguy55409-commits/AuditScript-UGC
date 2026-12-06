@@ -1,28 +1,10 @@
---[[ Rewrites Shared.Net Fire payload so the server receives through-wall hit data. ]]
+--[[ Rewrites Shared.Net Fire (id 59) payload for UGC hitscan schema (ShotValidation). ]]
 
 local WallbangFire = {}
 
-local DIRECTION_KEYS = { "direction", "dir", "forward", "look", "aim", "velocity" }
-local POSITION_KEYS = { "end", "hitPos", "hit", "position", "impact", "hitPosition", "contact" }
 local ORIGIN_KEYS = { "origin", "from", "start", "muzzle" }
-local USER_KEYS = {
-    "targetUserId",
-    "victimUserId",
-    "userId",
-    "playerId",
-    "targetId",
-    "victimId",
-    "entityId",
-}
-local PENETRATE_KEYS = {
-    "penetrate",
-    "penetrated",
-    "throughWall",
-    "wallbang",
-    "ignoreWalls",
-    "ignoreCover",
-    "canPenetrate",
-}
+local AIM_KEYS = { "aimDir", "direction", "dir", "forward", "look", "aim" }
+local LEGACY_HIT_KEYS = { "end", "hitPos", "hit", "position", "impact", "hitPosition", "contact" }
 
 local function writeField(t, k, v)
     pcall(function()
@@ -41,6 +23,17 @@ local function clonePayload(payload)
     return copy
 end
 
+local function unitDir(fromPos, toPos)
+    if typeof(fromPos) ~= "Vector3" or typeof(toPos) ~= "Vector3" then
+        return nil
+    end
+    local delta = toPos - fromPos
+    if delta.Magnitude < 1e-4 then
+        return nil
+    end
+    return delta.Unit
+end
+
 function WallbangFire.apply(payload, ctx)
     if type(payload) ~= "table" or type(ctx) ~= "table" then
         return payload
@@ -51,103 +44,54 @@ function WallbangFire.apply(payload, ctx)
         hitPos = hit.Position
     end
     local origin = ctx.origin
-    local dir = ctx.direction
-    if typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" then
+    if typeof(origin) ~= "Vector3" and typeof(payload.origin) == "Vector3" then
+        origin = payload.origin
+    end
+    local aimDir = unitDir(origin, hitPos) or ctx.direction
+    if typeof(origin) ~= "Vector3" or typeof(aimDir) ~= "Vector3" then
         return payload
     end
-    if typeof(hitPos) ~= "Vector3" then
-        return payload
+    if math.abs(aimDir.Magnitude - 1) > 0.01 then
+        aimDir = aimDir.Unit
     end
-    dir = (hitPos - origin).Unit
 
     local out = clonePayload(payload)
-    for _, key in ipairs(ORIGIN_KEYS) do
-        if out[key] ~= nil then
-            writeField(out, key, origin)
+
+    if typeof(out.origin) == "Vector3" or out.weaponId ~= nil then
+        for _, key in ipairs(ORIGIN_KEYS) do
+            if typeof(out[key]) == "Vector3" then
+                writeField(out, key, origin)
+            end
+        end
+        if out.origin == nil then
+            writeField(out, "origin", origin)
         end
     end
-    for _, key in ipairs(POSITION_KEYS) do
-        if out[key] ~= nil then
+
+    local patchedAim = false
+    for _, key in ipairs(AIM_KEYS) do
+        if typeof(out[key]) == "Vector3" then
+            writeField(out, key, aimDir)
+            patchedAim = true
+        end
+    end
+    if not patchedAim and (out.weaponId ~= nil or typeof(out.origin) == "Vector3") then
+        writeField(out, "aimDir", aimDir)
+        patchedAim = true
+    end
+
+    if patchedAim then
+        for _, key in ipairs(LEGACY_HIT_KEYS) do
             if typeof(out[key]) == "Vector3" then
                 writeField(out, key, hitPos)
             end
         end
-    end
-    for _, key in ipairs(DIRECTION_KEYS) do
-        if typeof(out[key]) == "Vector3" then
-            writeField(out, key, dir)
+        if out.distance ~= nil and type(out.distance) == "number" then
+            writeField(out, "distance", (hitPos - origin).Magnitude)
         end
-    end
-    if type(out.x) == "number" then
-        writeField(out, "x", dir.X)
-        writeField(out, "y", dir.Y)
-        writeField(out, "z", dir.Z)
-    end
-    if type(out.lookX) == "number" then
-        writeField(out, "lookX", dir.X)
-        writeField(out, "lookY", dir.Y)
-        writeField(out, "lookZ", dir.Z)
-    end
-    if out.distance ~= nil and type(out.distance) == "number" then
-        writeField(out, "distance", (hitPos - origin).Magnitude)
-    end
-    if out.range ~= nil and type(out.range) == "number" then
-        writeField(out, "range", (hitPos - origin).Magnitude)
-    end
-
-    local plr = ctx.player
-    local userId = plr and plr.UserId
-    if userId then
-        for _, key in ipairs(USER_KEYS) do
-            if out[key] ~= nil and type(out[key]) == "number" then
-                writeField(out, key, userId)
-            end
+        if out.range ~= nil and type(out.range) == "number" then
+            writeField(out, "range", (hitPos - origin).Magnitude)
         end
-        if out.target ~= nil and type(out.target) == "number" then
-            writeField(out, "target", userId)
-        end
-    end
-
-    local inst = hit and hit.Instance
-    if inst then
-        if out.hitPart ~= nil then
-            writeField(out, "hitPart", inst)
-        end
-        if out.part ~= nil then
-            writeField(out, "part", inst)
-        end
-        if out.instance ~= nil then
-            writeField(out, "instance", inst)
-        end
-        if out.material ~= nil then
-            pcall(function()
-                writeField(out, "material", inst.Material.Name)
-            end)
-        end
-    end
-    if hit and typeof(hit.Normal) == "Vector3" then
-        if out.normal ~= nil then
-            writeField(out, "normal", hit.Normal)
-        end
-        if out.hitNormal ~= nil then
-            writeField(out, "hitNormal", hit.Normal)
-        end
-    end
-
-    for _, key in ipairs(PENETRATE_KEYS) do
-        if out[key] ~= nil then
-            if type(out[key]) == "boolean" then
-                writeField(out, key, true)
-            elseif type(out[key]) == "number" then
-                writeField(out, key, math.max(out[key], 1))
-            end
-        end
-    end
-    if out.penetrationCount ~= nil and type(out.penetrationCount) == "number" then
-        writeField(out, "penetrationCount", math.max(out.penetrationCount, 1))
-    end
-    if out.wallCount ~= nil and type(out.wallCount) == "number" then
-        writeField(out, "wallCount", 0)
     end
 
     return out
