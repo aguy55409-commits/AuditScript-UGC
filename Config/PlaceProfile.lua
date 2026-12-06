@@ -32,6 +32,7 @@ local PlaceProfile = {
     _netListeners = {},
     _predictModifiers = {},
     _lastShotArgs = nil,
+    _lastSkinPayload = nil,
 }
 
 function PlaceProfile.getTeam(player)
@@ -92,6 +93,9 @@ function PlaceProfile._installNetHooks()
         local args = { ... }
         if fireId and netId == fireId then
             PlaceProfile._lastFireArgs = args
+        end
+        if skinId and netId == skinId and args[1] ~= nil then
+            PlaceProfile._lastSkinPayload = args[1]
         end
         if pscId and netId == pscId then
             noteTeamFromPayload(args[1])
@@ -216,6 +220,12 @@ function PlaceProfile.ensureWeaponHooks()
             cam.CFrame = savedCam
         end
 
+        local audit = getgenv().BetaAudit
+        if audit and audit.aimCombat and audit.config.aim and audit.config.aim.noSpread then
+            audit.aimCombat:zeroSpreadState(weaponState)
+            audit.aimCombat:zeroSpreadResult(shotResult)
+        end
+
         local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
         dispatchShot(origin, direction, extra)
         return shotResult
@@ -236,6 +246,78 @@ function PlaceProfile.onShotFired(callback)
             PlaceProfile._shotCallbacks[idx] = nil
         end,
     }
+end
+
+function PlaceProfile.requestSkinState()
+    PlaceProfile._installNetHooks()
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local skinState = remotes and remotes:FindFirstChild("SkinState")
+    if skinState and skinState:IsA("RemoteFunction") then
+        pcall(function()
+            skinState:InvokeServer("sync")
+        end)
+        pcall(function()
+            skinState:InvokeServer()
+        end)
+    elseif skinState and skinState:IsA("RemoteEvent") then
+        pcall(function()
+            skinState:FireServer("sync")
+        end)
+    end
+    local netId = idFor("SkinState")
+    if netId then
+        pcall(function()
+            Net.event(netId, { sync = true })
+        end)
+    end
+end
+
+function PlaceProfile.equipSkin(skinId)
+    PlaceProfile._installNetHooks()
+    local skinNet = idFor("SkinAction")
+    if not skinId or skinId == "" then
+        return false
+    end
+    local template = PlaceProfile._lastSkinPayload
+    local payload
+    if type(template) == "table" then
+        if table.clone then
+            payload = table.clone(template)
+        else
+            payload = {}
+            for k, v in pairs(template) do
+                payload[k] = v
+            end
+        end
+    else
+        payload = {}
+    end
+    payload.skinId = skinId
+    payload.SkinId = skinId
+    payload.id = skinId
+    payload.Id = skinId
+    if payload.action == nil and payload.op == nil then
+        payload.action = "equip"
+    end
+
+    local okNet = false
+    if skinNet then
+        okNet = pcall(function()
+            Net.event(skinNet, payload)
+        end)
+    end
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local skinRemote = remotes and remotes:FindFirstChild("SkinAction")
+    if skinRemote then
+        pcall(function()
+            if skinRemote:IsA("RemoteEvent") then
+                skinRemote:FireServer(payload)
+            elseif skinRemote:IsA("RemoteFunction") then
+                skinRemote:InvokeServer(payload)
+            end
+        end)
+    end
+    return okNet or skinRemote ~= nil
 end
 
 function PlaceProfile.fireWeaponAt(worldPos)

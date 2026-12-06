@@ -28,6 +28,7 @@ function UI.build(ctx)
         Aim = Window:AddTab("Aim"),
         Visuals = Window:AddTab("Visuals"),
         Viewmodel = Window:AddTab("Viewmodel"),
+        Skins = Window:AddTab("Skins"),
     }
 
     local AimBox = Tabs.Aim:AddLeftGroupbox("Aimbot")
@@ -137,16 +138,47 @@ function UI.build(ctx)
         Text = "Bullet tracers",
         Default = state.config.tracers.enabled,
     })
-    WorldBox:AddToggle("ForceThirdPerson", {
-        Text = "Third person",
-        Default = state.config.camera.forceThirdPerson,
+
+    local SkinBox = Tabs.Skins:AddLeftGroupbox("Skin changer")
+    SkinBox:AddLabel("Equip once in-game so we learn SkinAction format, then apply IDs.", true)
+    SkinBox:AddToggle("SkinChangerOn", {
+        Text = "Enable skin listener",
+        Default = state.config.skinChanger.enabled ~= false,
     })
-    WorldBox:AddSlider("ThirdPersonDist", {
-        Text = "Third person distance",
-        Default = state.config.camera.thirdPersonDistance or 12,
-        Min = 6,
-        Max = 32,
-        Rounding = 0,
+    SkinBox:AddInput("SkinIdInput", {
+        Text = "Skin ID",
+        Default = state.config.skinChanger.targetSkinId or "",
+        Placeholder = "skin id or name",
+    })
+    SkinBox:AddButton({
+        Text = "Apply skin",
+        Func = function()
+            local c = state.config.skinChanger
+            if not c then
+                return
+            end
+            local O = rawget(_G, "Options") or Options
+            if O and O.SkinIdInput then
+                c.targetSkinId = O.SkinIdInput.Value or c.targetSkinId
+            end
+            local ok = state.placeProfile.equipSkin and state.placeProfile.equipSkin(c.targetSkinId)
+            Library:Notify(ok and "Skin request sent" or "Apply failed", 3)
+        end,
+    })
+    SkinBox:AddButton({
+        Text = "Refresh catalog",
+        Func = function()
+            if state.placeProfile.requestSkinState then
+                state.placeProfile.requestSkinState()
+            end
+            local n = 0
+            if state.skinChanger and state.skinChanger.catalog then
+                for _ in pairs(state.skinChanger.catalog) do
+                    n += 1
+                end
+            end
+            Library:Notify("Catalog entries: " .. tostring(n), 3)
+        end,
     })
 
     local VmBox = Tabs.Viewmodel:AddLeftGroupbox("Offsets")
@@ -264,8 +296,10 @@ function UI.build(ctx)
         c.visual.skeleton = toggleVal("SkeletonEsp", c.visual.skeleton)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
         c.tracers.enabled = toggleVal("Tracers", c.tracers.enabled)
-        c.camera.forceThirdPerson = toggleVal("ForceThirdPerson", c.camera.forceThirdPerson)
-        c.camera.thirdPersonDistance = optVal("ThirdPersonDist", c.camera.thirdPersonDistance)
+        if c.skinChanger then
+            c.skinChanger.enabled = toggleVal("SkinChangerOn", c.skinChanger.enabled)
+            c.skinChanger.targetSkinId = optVal("SkinIdInput", c.skinChanger.targetSkinId) or ""
+        end
 
         local vm = c.viewmodel
         if vm then
@@ -299,7 +333,7 @@ function UI.build(ctx)
         "HeadDot",
         "TeamCheckVis",
         "Tracers",
-        "ForceThirdPerson",
+        "SkinChangerOn",
         "VmEnabled",
         "VmHideArms",
     }
@@ -320,7 +354,7 @@ function UI.build(ctx)
             "TriggerCooldown",
             "AimPart",
             "SpinSpeed",
-            "ThirdPersonDist",
+            "SkinIdInput",
             "VmOffsetX",
             "VmOffsetY",
             "VmOffsetZ",

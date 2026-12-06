@@ -8,12 +8,6 @@ return {
         ignoreTeammates = true,
         treatNeutralAsEnemy = false,
     },
-    camera = {
-        forceThirdPerson = false,
-        thirdPersonDistance = 12,
-        shoulderHeight = 1.25,
-        elevation = 0.35,
-    },
     visual = {
         espEnabled = false,
         skeleton = true,
@@ -40,6 +34,10 @@ return {
         sharedNetFilter = "fire",
         nameFilter = "",
         maxLogLines = 200,
+    },
+    skinChanger = {
+        enabled = true,
+        targetSkinId = "",
     },
     viewmodel = {
         enabled = false,

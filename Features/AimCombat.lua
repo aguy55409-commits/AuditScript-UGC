@@ -72,7 +72,7 @@ function AimCombat.new(app)
     }, AimCombat)
 end
 
-function AimCombat:_zeroSpread(weaponState)
+function AimCombat:zeroSpreadState(weaponState)
     if not weaponState then
         return
     end
@@ -88,6 +88,43 @@ function AimCombat:_zeroSpread(weaponState)
         end
     elseif type(weaponState.stability) == "number" then
         weaponState.stability = 0
+    end
+end
+
+function AimCombat:zeroSpreadResult(shotResult)
+    if type(shotResult) ~= "table" then
+        return
+    end
+    shotResult.bloom = 0
+    if type(shotResult.stability) == "number" then
+        shotResult.stability = 0
+    elseif type(shotResult.stability) == "table" then
+        for k, v in pairs(shotResult.stability) do
+            if type(v) == "number" then
+                shotResult.stability[k] = 0
+            end
+        end
+    end
+    if type(shotResult.after) == "table" then
+        self:zeroSpreadState(shotResult.after)
+    end
+end
+
+function AimCombat:_maintainNoSpread()
+    local cfg = self.app.config.aim
+    if not cfg or not cfg.noSpread then
+        return
+    end
+    if type(getgc) ~= "function" then
+        if self.app.placeProfile._lastWeaponState then
+            self:zeroSpreadState(self.app.placeProfile._lastWeaponState)
+        end
+        return
+    end
+    for _, v in ipairs(getgc(true)) do
+        if type(v) == "table" and rawget(v, "bloom") ~= nil and rawget(v, "localSeq") ~= nil then
+            self:zeroSpreadState(v)
+        end
     end
 end
 
@@ -169,7 +206,7 @@ function AimCombat:_predictModifier(weaponState, shotTime, flag1, look, flag2)
         return nil
     end
     if cfg.noSpread then
-        self:_zeroSpread(weaponState)
+        self:zeroSpreadState(weaponState)
     end
     local aimPoint = nil
     if cfg.silent then
@@ -232,6 +269,7 @@ end
 
 function AimCombat:_heartbeat(dt)
     self:_spinTick(dt)
+    self:_maintainNoSpread()
     local cfg = self.app.config.aim
     if not cfg or not cfg.trigger then
         return
@@ -265,9 +303,14 @@ function AimCombat:start()
         self._predictMod = mod
         self._predictHandle = profile.addPredictModifier(mod)
     end
-    if cfg.aimbot then
+    if cfg.aimbot or cfg.noSpread then
         self._renderConn = self.app.services.RunService.RenderStepped:Connect(function(dt)
-            self:_render(dt)
+            if cfg.aimbot then
+                self:_render(dt)
+            end
+            if cfg.noSpread then
+                self:_maintainNoSpread()
+            end
         end)
     end
     if cfg.trigger or cfg.silent or cfg.noSpread or cfg.spin then

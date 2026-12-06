@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.4-ui"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.5-ui"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -25,11 +25,11 @@ local Visibility = import("Core/Visibility.lua")
 local PlayerRig = import("Core/PlayerRig.lua")
 local ReportLog = import("Core/ReportLog.lua")
 
-local ThirdPerson = import("Features/ThirdPerson.lua")
 local AuditEsp = import("Features/AuditEsp.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local Viewmodel = import("Features/Viewmodel.lua")
+local SkinChanger = import("Features/SkinChanger.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -55,25 +55,20 @@ local state = {
     visibility = Visibility,
     playerRig = PlayerRig,
     report = report,
-    thirdPerson = nil,
     auditEsp = nil,
     tracers = nil,
     aimCombat = nil,
     viewmodel = nil,
+    skinChanger = nil,
 }
 
-state.thirdPerson = ThirdPerson.new(state)
 state.auditEsp = AuditEsp.new(state)
 state.tracers = TracerAudit.new(state)
 state.aimCombat = AimCombat.new(state)
 state.viewmodel = Viewmodel.new(state)
+state.skinChanger = SkinChanger.new(state)
 
 local function applyFeatures()
-    if Config.camera.forceThirdPerson then
-        state.thirdPerson:start()
-    else
-        state.thirdPerson:stop()
-    end
     if Config.visual.espEnabled then
         state.auditEsp:start()
     else
@@ -89,6 +84,11 @@ local function applyFeatures()
     else
         state.viewmodel:stop()
     end
+    if Config.skinChanger and Config.skinChanger.enabled then
+        state.skinChanger:start()
+    else
+        state.skinChanger:stop()
+    end
     local a = Config.aim
     if a
         and (a.aimbot or a.silent or a.trigger or a.noSpread or a.spin)
@@ -100,10 +100,10 @@ local function applyFeatures()
 end
 
 local function shutdown()
-    state.thirdPerson:stop()
     state.auditEsp:stop()
     state.tracers:stop()
     state.viewmodel:stop()
+    state.skinChanger:stop()
     state.aimCombat:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
