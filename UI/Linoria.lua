@@ -15,6 +15,7 @@ function UI.build(ctx)
     local onUnload = ctx.onUnload
 
     local Library = loadstring(httpGet(LINORIA .. "Library.lua"))()
+    local SaveManager = loadstring(httpGet(LINORIA .. "addons/SaveManager.lua"))()
 
     local Window = Library:CreateWindow({
         Title = "Audit · " .. tostring(getgenv().AUDIT_VERSION or "0.1"),
@@ -319,6 +320,40 @@ function UI.build(ctx)
         return default
     end
 
+    local autoloadName = "default"
+    local saveScheduled = false
+
+    local function persistAutoload()
+        if not SaveManager or not SaveManager.Save then
+            return
+        end
+        if typeof(writefile) ~= "function" then
+            return
+        end
+        local name = autoloadName
+        local path = SaveManager.Folder .. "/settings/autoload.txt"
+        if isfile and isfile(path) then
+            local raw = readfile(path)
+            if type(raw) == "string" and raw:gsub("%s+", "") ~= "" then
+                name = raw:gsub("%s+", "")
+            end
+        end
+        pcall(function()
+            SaveManager:Save(name)
+        end)
+    end
+
+    local function schedulePersist()
+        if saveScheduled then
+            return
+        end
+        saveScheduled = true
+        task.delay(0.4, function()
+            saveScheduled = false
+            persistAutoload()
+        end)
+    end
+
     local function syncAll()
         local c = state.config
         local aim = c.aim
@@ -382,6 +417,31 @@ function UI.build(ctx)
         end
         if applyFeatures then
             applyFeatures()
+        end
+        schedulePersist()
+    end
+
+    SaveManager:SetLibrary(Library)
+    SaveManager:IgnoreThemeSettings()
+    SaveManager:SetFolder("AuditScript-UGC")
+
+    local SettingsTab = Window:AddTab("Settings")
+    SaveManager:BuildConfigSection(SettingsTab)
+
+    local autoloadPath = SaveManager.Folder .. "/settings/autoload.txt"
+    if typeof(writefile) == "function" and typeof(isfolder) == "function" then
+        SaveManager:BuildFolderTree()
+        if not isfile(autoloadPath) then
+            writefile(autoloadPath, autoloadName)
+        else
+            local raw = readfile(autoloadPath)
+            if type(raw) == "string" and raw:gsub("%s+", "") ~= "" then
+                autoloadName = raw:gsub("%s+", "")
+            end
+        end
+        local configPath = SaveManager.Folder .. "/settings/" .. autoloadName .. ".json"
+        if isfile(configPath) then
+            SaveManager:LoadAutoloadConfig()
         end
     end
 
@@ -448,7 +508,7 @@ function UI.build(ctx)
             end
         end
     end
-    syncAll()
+    task.defer(syncAll)
 
     return { library = Library, window = Window }
 end
