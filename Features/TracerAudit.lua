@@ -84,7 +84,8 @@ function TracerAudit:drawTracer(origin, direction)
     if typeof(direction) ~= "Vector3" then
         return
     end
-    if typeof(origin) ~= "Vector3" then
+    local cfgMuzzle = cfg.muzzleAligned ~= false
+    if cfgMuzzle or typeof(origin) ~= "Vector3" then
         origin = self:_shotOrigin()
     end
     local dir = direction.Magnitude > 1e-4 and direction.Unit or nil

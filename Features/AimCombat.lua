@@ -103,12 +103,24 @@ function AimCombat:_pickTarget(fovDeg, visibleOnly, preferDistance)
     return best, bestPos
 end
 
+function AimCombat:_rageRequireVisible()
+    local cfg = self.app.config.aim
+    if not cfg then
+        return true
+    end
+    if cfg.rageVisibleOnly == false then
+        return false
+    end
+    return true
+end
+
 function AimCombat:getRageTarget()
     local cfg = self.app.config.aim
     if not cfg or not cfg.rage then
         return nil, nil
     end
-    return self:_pickTarget(cfg.rageFov or 360, true, true)
+    local preferDist = cfg.ragePreferClosest ~= false
+    return self:_pickTarget(cfg.rageFov or 360, self:_rageRequireVisible(), preferDist)
 end
 
 function AimCombat:_ensureFovDraw()
@@ -218,7 +230,7 @@ function AimCombat:_rageThirdPerson(aimPos)
     cam.CameraType = Enum.CameraType.Scriptable
 
     local dist = cfg.rageCamDistance or 14
-    local hip = hum.HipHeight + 1.25
+    local hip = hum.HipHeight + (cfg.rageCamHeight or 1.25)
     local pivot = root.Position + Vector3.new(0, hip, 0)
     local focus = aimPos or (pivot + root.CFrame.LookVector * 12)
     local away = pivot - focus
@@ -230,7 +242,7 @@ function AimCombat:_rageThirdPerson(aimPos)
         flat = Vector3.new(0, 0, 1)
     end
     flat = flat.Unit
-    local camPos = pivot + flat * dist + Vector3.new(0, 0.35, 0)
+    local camPos = pivot + flat * dist + Vector3.new(0, cfg.rageCamElev or 0.35, 0)
     cam.CFrame = CFrame.lookAt(camPos, focus)
 end
 

@@ -393,7 +393,18 @@ end
 
 local function shotVectorsFromState(_weaponState, shotResult)
     local cam = workspace.CurrentCamera
+    local audit = getgenv().BetaAudit
+    local tr = audit and audit.config and audit.config.tracers
     local origin = cam and cam.CFrame.Position or Vector3.zero
+    if tr == nil or tr.muzzleAligned ~= false then
+        local util = audit and audit.viewmodelUtil
+        if util and util.muzzlePosition and cam then
+            local muzzle = util.muzzlePosition(cam)
+            if typeof(muzzle) == "Vector3" then
+                origin = muzzle
+            end
+        end
+    end
     local direction = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
     if type(shotResult) == "table" then
         if shotResult.origin then

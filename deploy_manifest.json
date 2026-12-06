@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.15.0",
+  "version": "audit-0.16.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -22,6 +22,10 @@
     "Features/AimCombat.lua",
     "Features/OffScreen.lua",
     "Features/NoSpread.lua",
+    "Features/Chams.lua",
+    "Features/WorldEsp.lua",
+    "Features/SpeedHud.lua",
+    "Features/ViewmodelOffset.lua",
     "Features/WeaponStyle.lua",
     "UI/Linoria.lua",
     "dev/bootstrap.lua"

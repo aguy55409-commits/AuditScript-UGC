@@ -90,7 +90,42 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = "ms",
     })
+    RageBox:AddToggle("RageVisibleOnly", {
+        Text = "Visible targets only",
+        Default = state.config.aim.rageVisibleOnly ~= false,
+    })
+    RageBox:AddToggle("RagePreferClosest", {
+        Text = "Prefer closest target",
+        Default = state.config.aim.ragePreferClosest ~= false,
+    })
+    RageBox:AddSlider("RageCamDistance", {
+        Text = "Third person distance",
+        Default = state.config.aim.rageCamDistance or 14,
+        Min = 6,
+        Max = 28,
+        Rounding = 1,
+    })
+    RageBox:AddSlider("RageCamHeight", {
+        Text = "Camera height",
+        Default = (state.config.aim.rageCamHeight or 1.25) * 100,
+        Min = 50,
+        Max = 220,
+        Rounding = 0,
+        Suffix = "cm",
+    })
+    RageBox:AddSlider("RageCamElev", {
+        Text = "Camera elevation",
+        Default = (state.config.aim.rageCamElev or 0.35) * 100,
+        Min = 0,
+        Max = 120,
+        Rounding = 0,
+        Suffix = "cm",
+    })
     local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
+    AimRight:AddToggle("SpeedHud", {
+        Text = "Speed readout",
+        Default = state.config.movement and state.config.movement.speedHud,
+    })
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -136,11 +171,27 @@ function UI.build(ctx)
         Text = "Off-screen indicators",
         Default = state.config.visual.offScreen,
     })
+    EspBox:AddToggle("Chams", {
+        Text = "Chams / outline",
+        Default = state.config.visual.chams,
+    })
+    EspBox:AddToggle("ChamThroughWalls", {
+        Text = "Chams through walls",
+        Default = state.config.visual.chamThroughWalls ~= false,
+    })
+    EspBox:AddToggle("WorldEsp", {
+        Text = "World ESP (bomb/site)",
+        Default = state.config.visual.worldEsp,
+    })
 
     local WorldBox = Tabs.Visuals:AddRightGroupbox("World")
     WorldBox:AddToggle("Tracers", {
         Text = "Bullet tracers",
         Default = state.config.tracers.enabled,
+    })
+    WorldBox:AddToggle("MuzzleTracers", {
+        Text = "Muzzle-aligned tracers",
+        Default = state.config.tracers.muzzleAligned ~= false,
     })
     WorldBox:AddSlider("TracerDuration", {
         Text = "Tracer life",
@@ -184,6 +235,52 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = "%",
     })
+    WeaponBox:AddToggle("VmOffset", {
+        Text = "Viewmodel offsets",
+        Default = state.config.viewmodel and state.config.viewmodel.offsetEnabled,
+    })
+    WeaponBox:AddSlider("VmOffX", {
+        Text = "Offset X",
+        Default = (state.config.viewmodel and state.config.viewmodel.offsetX) or 0,
+        Min = -3,
+        Max = 3,
+        Rounding = 2,
+    })
+    WeaponBox:AddSlider("VmOffY", {
+        Text = "Offset Y",
+        Default = (state.config.viewmodel and state.config.viewmodel.offsetY) or 0,
+        Min = -3,
+        Max = 3,
+        Rounding = 2,
+    })
+    WeaponBox:AddSlider("VmOffZ", {
+        Text = "Offset Z",
+        Default = (state.config.viewmodel and state.config.viewmodel.offsetZ) or 0,
+        Min = -3,
+        Max = 3,
+        Rounding = 2,
+    })
+    WeaponBox:AddSlider("VmPitch", {
+        Text = "Pitch",
+        Default = (state.config.viewmodel and state.config.viewmodel.pitch) or 0,
+        Min = -45,
+        Max = 45,
+        Rounding = 0,
+    })
+    WeaponBox:AddSlider("VmYaw", {
+        Text = "Yaw",
+        Default = (state.config.viewmodel and state.config.viewmodel.yaw) or 0,
+        Min = -45,
+        Max = 45,
+        Rounding = 0,
+    })
+    WeaponBox:AddSlider("VmRoll", {
+        Text = "Roll",
+        Default = (state.config.viewmodel and state.config.viewmodel.roll) or 0,
+        Min = -45,
+        Max = 45,
+        Rounding = 0,
+    })
 
     local function toggleVal(name, default)
         local T = rawget(_G, "Toggles") or Toggles
@@ -217,6 +314,11 @@ function UI.build(ctx)
             aim.rageFov = optVal("RageFov", aim.rageFov)
             aim.rageAutoShoot = toggleVal("RageAutoShoot", aim.rageAutoShoot)
             aim.rageShootRate = (optVal("RageShootRate", (aim.rageShootRate or 0.09) * 1000) or 90) / 1000
+            aim.rageVisibleOnly = toggleVal("RageVisibleOnly", aim.rageVisibleOnly ~= false)
+            aim.ragePreferClosest = toggleVal("RagePreferClosest", aim.ragePreferClosest ~= false)
+            aim.rageCamDistance = optVal("RageCamDistance", aim.rageCamDistance or 14)
+            aim.rageCamHeight = (optVal("RageCamHeight", (aim.rageCamHeight or 1.25) * 100) or 125) / 100
+            aim.rageCamElev = (optVal("RageCamElev", (aim.rageCamElev or 0.35) * 100) or 35) / 100
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
                 aim.aimPart = part
@@ -227,8 +329,16 @@ function UI.build(ctx)
         c.visual.skeleton = toggleVal("SkeletonEsp", c.visual.skeleton)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
         c.visual.offScreen = toggleVal("OffScreen", c.visual.offScreen)
+        c.visual.chams = toggleVal("Chams", c.visual.chams)
+        c.visual.chamThroughWalls = toggleVal("ChamThroughWalls", c.visual.chamThroughWalls)
+        c.visual.worldEsp = toggleVal("WorldEsp", c.visual.worldEsp)
+        if not c.movement then
+            c.movement = { speedHud = false }
+        end
+        c.movement.speedHud = toggleVal("SpeedHud", c.movement.speedHud)
         local tr = c.tracers
         tr.enabled = toggleVal("Tracers", tr.enabled)
+        tr.muzzleAligned = toggleVal("MuzzleTracers", tr.muzzleAligned ~= false)
         tr.duration = (optVal("TracerDuration", (tr.duration or 0.4) * 100) or 40) / 100
         tr.length = optVal("TracerLength", tr.length or 450)
         local wpn = c.weapon
@@ -236,6 +346,16 @@ function UI.build(ctx)
             wpn.enabled = toggleVal("WeaponStyle", wpn.enabled)
             wpn.material = optVal("WeaponMaterial", wpn.material or "Neon")
             wpn.transparency = (optVal("WeaponTransparency", (wpn.transparency or 0) * 100) or 0) / 100
+        end
+        local vm = c.viewmodel
+        if vm then
+            vm.offsetEnabled = toggleVal("VmOffset", vm.offsetEnabled)
+            vm.offsetX = optVal("VmOffX", vm.offsetX or 0)
+            vm.offsetY = optVal("VmOffY", vm.offsetY or 0)
+            vm.offsetZ = optVal("VmOffZ", vm.offsetZ or 0)
+            vm.pitch = optVal("VmPitch", vm.pitch or 0)
+            vm.yaw = optVal("VmYaw", vm.yaw or 0)
+            vm.roll = optVal("VmRoll", vm.roll or 0)
         end
 
         if applyFeatures then
@@ -251,6 +371,14 @@ function UI.build(ctx)
         "NoSpread",
         "Rage",
         "RageAutoShoot",
+        "RageVisibleOnly",
+        "RagePreferClosest",
+        "SpeedHud",
+        "Chams",
+        "ChamThroughWalls",
+        "WorldEsp",
+        "MuzzleTracers",
+        "VmOffset",
         "AuditEsp",
         "SkeletonEsp",
         "HeadDot",
@@ -276,7 +404,16 @@ function UI.build(ctx)
             "SpinSpeed",
             "RageFov",
             "RageShootRate",
+            "RageCamDistance",
+            "RageCamHeight",
+            "RageCamElev",
             "TracerDuration",
+            "VmOffX",
+            "VmOffY",
+            "VmOffZ",
+            "VmPitch",
+            "VmYaw",
+            "VmRoll",
             "TracerLength",
             "WeaponMaterial",
             "WeaponTransparency",

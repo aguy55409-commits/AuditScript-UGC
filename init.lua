@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.15.0"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.16.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -59,6 +59,10 @@ local NoSpread = import("Features/NoSpread.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
+local ViewmodelOffset = import("Features/ViewmodelOffset.lua")
+local Chams = import("Features/Chams.lua")
+local WorldEsp = import("Features/WorldEsp.lua")
+local SpeedHud = import("Features/SpeedHud.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -93,12 +97,20 @@ local state = {
     aimUtil = AimUtil,
 }
 
-if Config.viewmodel and not Config.weapon then
-    Config.weapon = {
-        enabled = Config.viewmodel.enabled,
-        transparency = Config.viewmodel.transparency or 0,
-        material = "Neon",
+if not Config.viewmodel then
+    Config.viewmodel = {
+        offsetEnabled = false,
+        offsetX = 0,
+        offsetY = 0,
+        offsetZ = 0,
+        pitch = 0,
+        yaw = 0,
+        roll = 0,
+        scale = 100,
     }
+end
+if not Config.movement then
+    Config.movement = { speedHud = false }
 end
 
 state.auditEsp = AuditEsp.new(state)
@@ -107,6 +119,10 @@ state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.noSpread = NoSpread.new(state)
+state.chams = Chams.new(state)
+state.worldEsp = WorldEsp.new(state)
+state.speedHud = SpeedHud.new(state)
+state.viewmodelOffset = ViewmodelOffset.new(state)
 
 local function applyFeatures()
     if Config.visual.espEnabled then
@@ -119,6 +135,21 @@ local function applyFeatures()
     else
         state.offScreen:stop()
     end
+    if Config.visual.chams then
+        state.chams:start()
+    else
+        state.chams:stop()
+    end
+    if Config.visual.worldEsp then
+        state.worldEsp:start()
+    else
+        state.worldEsp:stop()
+    end
+    if Config.movement.speedHud then
+        state.speedHud:start()
+    else
+        state.speedHud:stop()
+    end
     if Config.tracers.enabled then
         state.tracers:start()
     else
@@ -128,6 +159,11 @@ local function applyFeatures()
         state.weaponStyle:start()
     else
         state.weaponStyle:stop()
+    end
+    if Config.viewmodel and Config.viewmodel.offsetEnabled then
+        state.viewmodelOffset:start()
+    else
+        state.viewmodelOffset:stop()
     end
     local a = Config.aim
     if a and (a.aimbot or a.spin or a.rage) then
@@ -145,8 +181,12 @@ end
 local function shutdown()
     state.auditEsp:stop()
     state.offScreen:stop()
+    state.chams:stop()
+    state.worldEsp:stop()
+    state.speedHud:stop()
     state.tracers:stop()
     state.weaponStyle:stop()
+    state.viewmodelOffset:stop()
     state.aimCombat:stop()
     state.noSpread:stop()
     if PlaceProfile.dispose then
