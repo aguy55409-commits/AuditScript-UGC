@@ -164,11 +164,6 @@ function TracerAudit:start()
             self:_onVectors(origin, direction)
         end)
     end
-    if profile.addNetEventListener then
-        self._netConn = profile.addNetEventListener(function(netId, ...)
-            self:_onFire(netId, ...)
-        end)
-    end
 end
 
 function TracerAudit:stop()

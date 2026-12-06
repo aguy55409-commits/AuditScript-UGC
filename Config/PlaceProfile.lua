@@ -104,23 +104,48 @@ function PlaceProfile.getWeaponState()
     return nil
 end
 
+function PlaceProfile.forceRestoreGameHooks()
+    local g = getgenv()
+    pcall(function()
+        local shared = ReplicatedStorage:FindFirstChild("Shared")
+        if not shared then
+            return
+        end
+        local net = auditRequire(shared.Net)
+        local cws = auditRequire(shared.Logic.ClientWeaponState)
+        local o = g.AUDIT_ORIG
+        if type(o) == "table" then
+            if type(o.netEvent) == "function" then
+                net.event = o.netEvent
+            end
+            if type(o.predictShot) == "function" then
+                cws.predictShot = o.predictShot
+            end
+        end
+    end)
+    g.AUDIT_ORIG = nil
+    PlaceProfile._predictHooked = nil
+    PlaceProfile._netHooked = nil
+end
+
 local function captureAuditOrig()
     local g = getgenv()
     g.AUDIT_ORIG = g.AUDIT_ORIG or {}
-    local mods = gameModules()
-    local cws = mods.ClientWeaponState
-    local net = mods.Net
+    local cws = gameModules().ClientWeaponState
     if type(g.AUDIT_ORIG.predictShot) ~= "function" then
         g.AUDIT_ORIG.predictShot = cws.predictShot
     elseif cws.predictShot ~= g.AUDIT_ORIG.predictShot then
         cws.predictShot = g.AUDIT_ORIG.predictShot
     end
-    if type(g.AUDIT_ORIG.netEvent) ~= "function" then
-        g.AUDIT_ORIG.netEvent = net.event
-    elseif net.event ~= g.AUDIT_ORIG.netEvent then
-        net.event = g.AUDIT_ORIG.netEvent
-    end
     return g.AUDIT_ORIG
+end
+
+local function ensureNetIds()
+    if PlaceProfile._fireNetId ~= nil then
+        return
+    end
+    PlaceProfile._fireNetId = idFor("Fire")
+    PlaceProfile._shotFxNetId = idFor("ShotFx")
 end
 
 local function hookReplace(owner, key, trueOrig, handler)
@@ -190,87 +215,17 @@ function PlaceProfile.isEnemy(localPlayer, other)
     return other ~= localPlayer
 end
 
-local function noteTeamFromPayload(payload)
-    if type(payload) ~= "table" then
-        return
-    end
-    local userId = payload.userId or payload.UserId or payload.playerId or payload.PlayerId
-    local team = payload.team or payload.Team or payload.teamId or payload.TeamId or payload.partyId
-    if userId and team ~= nil then
-        PlaceProfile._teams[userId] = tostring(team)
-    end
-end
-
 function PlaceProfile._installNetHooks()
-    if PlaceProfile._netHooked then
-        return
-    end
-    PlaceProfile._netHooked = true
-
-    local origs = captureAuditOrig()
-    local mods = gameModules()
-    local Net = mods.Net
-    local fireId = idFor("Fire")
-    PlaceProfile._fireNetId = fireId
-    local shotFxId = idFor("ShotFx")
-    PlaceProfile._shotFxNetId = shotFxId
-    local pscId = idFor("PlayerStateChanged")
-    local trueNetEvent = origs.netEvent
-    local _, restoreEvent = hookReplace(Net, "event", trueNetEvent, function(oldEvent, netId, ...)
-        if PlaceProfile._inNetEvent then
-            return oldEvent(netId, ...)
-        end
-        PlaceProfile._inNetEvent = true
-        local args = { ... }
-        if netIdEqual(netId, fireId) then
-            local silent = PlaceProfile.silentShot
-            local cam = workspace.CurrentCamera
-            local aimPt = PlaceProfile._lastSilentPoint
-            if not aimPt then
-                local audit = getgenv().BetaAudit
-                local combat = audit and audit.aimCombat
-                if combat and combat.getSilentAimPoint then
-                    aimPt = combat:getSilentAimPoint()
-                end
-            end
-            local workLook = PlaceProfile._lastWorkLook
-            if silent and cam and aimPt then
-                for i = 1, #args do
-                    if type(args[i]) == "table" then
-                        args[i] = silent.mergeFirePayload(args[i], workLook, cam, aimPt)
-                    end
-                end
-            end
-            PlaceProfile._lastFireArgs = args
-        end
-        if netIdEqual(netId, pscId) then
-            noteTeamFromPayload(args[1])
-        end
-        for _, listener in ipairs(PlaceProfile._netListeners) do
-            pcall(listener, netId, table.unpack(args))
-        end
-        local ok, result = pcall(function()
-            return oldEvent(netId, table.unpack(args))
-        end)
-        PlaceProfile._inNetEvent = false
-        if ok then
-            return result
-        end
-        warn("[Audit] Net.event forward failed:", result)
-        return nil
-    end)
-    if restoreEvent then
-        table.insert(PlaceProfile._disposables, restoreEvent)
-    end
+    ensureNetIds()
 end
 
 function PlaceProfile.fireNetId()
-    PlaceProfile._installNetHooks()
+    ensureNetIds()
     return PlaceProfile._fireNetId
 end
 
 function PlaceProfile.shotFxNetId()
-    PlaceProfile._installNetHooks()
+    ensureNetIds()
     return PlaceProfile._shotFxNetId
 end
 
@@ -279,7 +234,6 @@ function PlaceProfile.netIdEqual(a, b)
 end
 
 function PlaceProfile.addNetEventListener(callback)
-    PlaceProfile._installNetHooks()
     table.insert(PlaceProfile._netListeners, callback)
     local idx = #PlaceProfile._netListeners
     return {
@@ -383,7 +337,7 @@ function PlaceProfile.addPredictModifier(callback)
 end
 
 function PlaceProfile.ensureWeaponHooks()
-    PlaceProfile._installNetHooks()
+    ensureNetIds()
     if PlaceProfile._predictHooked then
         return
     end
@@ -554,7 +508,7 @@ end
 
 --- Replicate a client fire envelope (dev-approved testing). Prefer copying last live Fire args.
 function PlaceProfile.fireTestShot(origin, direction)
-    PlaceProfile._installNetHooks()
+    ensureNetIds()
     local fireId = idFor("Fire")
     if not fireId then
         return false
@@ -602,24 +556,10 @@ function PlaceProfile.dispose()
     end
     PlaceProfile._disposables = {}
     PlaceProfile._shotCallbacks = {}
-    PlaceProfile._netHooked = nil
-    PlaceProfile._predictHooked = nil
     PlaceProfile._predictModifiers = {}
-    PlaceProfile._inNetEvent = false
     PlaceProfile._inPredictShot = false
     PlaceProfile._dispatchingShot = false
-    local g = getgenv()
-    if g.AUDIT_ORIG then
-        pcall(function()
-            local mods = gameModules()
-            if g.AUDIT_ORIG.predictShot then
-                mods.ClientWeaponState.predictShot = g.AUDIT_ORIG.predictShot
-            end
-            if g.AUDIT_ORIG.netEvent then
-                mods.Net.event = g.AUDIT_ORIG.netEvent
-            end
-        end)
-    end
+    PlaceProfile.forceRestoreGameHooks()
 end
 
 return PlaceProfile

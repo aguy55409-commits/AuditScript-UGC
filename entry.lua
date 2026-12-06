@@ -8,6 +8,34 @@ local REPO = "aguy55409-commits/AuditScript-UGC"
 local BRANCH = "main"
 local LOCAL_ROOT = "AuditScript"
 
+local function forceRestoreAuditHooks()
+    local g = getgenv()
+    pcall(function()
+        local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+        if not shared then
+            return
+        end
+        local req = g.AUDIT_REQUIRE or require or (getrenv and getrenv().require)
+        if not req then
+            return
+        end
+        local net = req(shared.Net)
+        local cws = req(shared.Logic.ClientWeaponState)
+        local o = g.AUDIT_ORIG
+        if type(o) == "table" then
+            if type(o.netEvent) == "function" then
+                net.event = o.netEvent
+            end
+            if type(o.predictShot) == "function" then
+                cws.predictShot = o.predictShot
+            end
+        end
+    end)
+    g.AUDIT_ORIG = nil
+end
+
+forceRestoreAuditHooks()
+
 local Http = game:GetService("HttpService")
 
 local function bust(url)
@@ -123,6 +151,7 @@ local function deployFromManifest(gitRef)
 end
 
 local function unloadPreviousAudit()
+    forceRestoreAuditHooks()
     local g = getgenv()
     if g.BetaAudit and g.BetaAudit.placeProfile and g.BetaAudit.placeProfile.dispose then
         pcall(function()
