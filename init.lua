@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.19.1"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.19.2"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -51,6 +51,7 @@ local ViewmodelUtil = import("Core/ViewmodelUtil.lua")
 local AimUtil = import("Core/AimUtil.lua")
 local FireRateHook = import("Core/FireRateHook.lua")
 local PierceRaycast = import("Core/PierceRaycast.lua")
+local WallbangFire = import("Core/WallbangFire.lua")
 local MaterialPresets = import("Core/MaterialPresets.lua")
 
 PlaceProfile.setAimUtil(AimUtil)
@@ -101,6 +102,8 @@ local state = {
     aimUtil = AimUtil,
     fireRateHook = FireRateHook,
     pierceRaycast = PierceRaycast,
+    wallbangFire = WallbangFire,
+    wallbangFireModule = WallbangFire,
     hookUtil = HookUtil,
     materialPresets = MaterialPresets,
 }

@@ -154,7 +154,16 @@ local function captureAuditOrigNetEvent()
     return g.AUDIT_ORIG.netEvent
 end
 
+local function wallbangNetPatchOn()
+    local audit = getgenv().BetaAudit
+    local cfg = audit and audit.config and audit.config.aim
+    return cfg and cfg.wallbang == true
+end
+
 local function netHookNeeded()
+    if wallbangNetPatchOn() then
+        return true
+    end
     for _, listener in ipairs(PlaceProfile._netListeners) do
         if listener then
             return true
@@ -200,7 +209,17 @@ function PlaceProfile.ensureNetEventHook()
         PlaceProfile._inNetEvent = true
         local args = { ... }
         if netIdEqual(netId, fireId) then
+            if wallbangNetPatchOn() then
+                local audit = getgenv().BetaAudit
+                local wb = audit and audit.wallbang
+                for i = 1, #args do
+                    if type(args[i]) == "table" and wb and wb.prepareServerFire then
+                        args[i] = wb:prepareServerFire(args[i]) or args[i]
+                    end
+                end
+            end
             PlaceProfile._lastFireArgs = args
+            PlaceProfile._pendingWallbang = nil
         end
         for _, listener in ipairs(PlaceProfile._netListeners) do
             pcall(listener, netId, table.unpack(args))

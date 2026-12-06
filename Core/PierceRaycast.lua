@@ -42,6 +42,37 @@ local function humanoidFromHit(hit)
     return nil
 end
 
+function PierceRaycast.getRawRaycast()
+    local g = getgenv()
+    g.AUDIT_ORIG = g.AUDIT_ORIG or {}
+    if type(g.AUDIT_ORIG.raycast) ~= "function" then
+        g.AUDIT_ORIG.raycast = workspace.Raycast
+    end
+    return g.AUDIT_ORIG.raycast
+end
+
+function PierceRaycast.castPierce(origin, direction, maxRange, lpChar)
+    if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
+        return nil
+    end
+    local dist = maxRange or direction.Magnitude
+    if dist < 0.05 then
+        return nil
+    end
+    local dir = direction.Magnitude > 0.05 and direction.Unit * dist or direction
+    local orig = PierceRaycast.getRawRaycast()
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = lpChar and { lpChar } or {}
+    local function ray(o, d, p)
+        return orig(workspace, o, d, p)
+    end
+    PierceRaycast._depth += 1
+    local hit = PierceRaycast.pierceCast(ray, origin, dir, params, lpChar)
+    PierceRaycast._depth -= 1
+    return hit
+end
+
 function PierceRaycast.pierceCast(origFn, origin, direction, params, lpChar)
     PierceRaycast._depth += 1
     local ok, result = pcall(function()

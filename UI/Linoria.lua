@@ -86,7 +86,7 @@ function UI.build(ctx)
 
     local WallbangBox = Tabs.Aim:AddLeftGroupbox("Wallbang")
     WallbangBox:AddToggle("Wallbang", {
-        Text = "Shoot through walls (client ray)",
+        Text = "Shoot through walls (server Fire)",
         Default = state.config.aim.wallbang,
     })
 
