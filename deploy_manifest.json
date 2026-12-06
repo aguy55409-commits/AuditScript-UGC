@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.17.2",
+  "version": "audit-0.17.4",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -25,6 +25,7 @@
     "Features/OffScreen.lua",
     "Features/NoSpread.lua",
     "Features/RecoilPull.lua",
+    "Features/Wallbang.lua",
     "Features/Chams.lua",
     "Features/Crosshair.lua",
     "Features/Fullbright.lua",

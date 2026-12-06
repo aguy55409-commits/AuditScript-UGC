@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.17.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.17.4"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -60,6 +60,7 @@ local AuditEsp = import("Features/AuditEsp.lua")
 local OffScreen = import("Features/OffScreen.lua")
 local NoSpread = import("Features/NoSpread.lua")
 local RecoilPull = import("Features/RecoilPull.lua")
+local Wallbang = import("Features/Wallbang.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
@@ -114,6 +115,7 @@ state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.noSpread = NoSpread.new(state)
 state.recoilPull = RecoilPull.new(state)
+state.wallbang = Wallbang.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
@@ -182,6 +184,11 @@ local function applyFeatures()
     else
         state.recoilPull:stop()
     end
+    if a and a.wallbang then
+        state.wallbang:start()
+    else
+        state.wallbang:stop()
+    end
 end
 
 local function shutdown()
@@ -197,6 +204,7 @@ local function shutdown()
     state.aimCombat:stop()
     state.noSpread:stop()
     state.recoilPull:stop()
+    state.wallbang:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

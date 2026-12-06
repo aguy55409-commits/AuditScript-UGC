@@ -18,7 +18,28 @@ function WeaponStyle:_weaponParts()
     return {}
 end
 
+function WeaponStyle:_weaponColor(cfg, fallback)
+    if cfg.useCustomColor then
+        local r = (cfg.colorR or 120) / 255
+        local g = (cfg.colorG or 220) / 255
+        local b = (cfg.colorB or 255) / 255
+        return Color3.new(math.clamp(r, 0, 1), math.clamp(g, 0, 1), math.clamp(b, 0, 1))
+    end
+    local mp = self.app.materialPresets
+    local matName = cfg.material
+    if mp and type(matName) == "string" then
+        return mp.tintFor(matName, fallback)
+    end
+    return fallback
+end
+
 function WeaponStyle:_rememberBase(part)
+    if part:GetAttribute("AuditBaseTrans") == nil then
+        part:SetAttribute("AuditBaseTrans", part.Transparency)
+    end
+    if part:GetAttribute("AuditBaseLTM") == nil then
+        part:SetAttribute("AuditBaseLTM", part.LocalTransparencyModifier)
+    end
     if part:GetAttribute("AuditBaseMaterial") == nil then
         part:SetAttribute("AuditBaseMaterial", part.Material.Name)
     end
@@ -34,6 +55,14 @@ function WeaponStyle:_rememberBase(part)
 end
 
 function WeaponStyle:_restorePart(part)
+    local baseT = part:GetAttribute("AuditBaseTrans")
+    if type(baseT) == "number" then
+        part.Transparency = baseT
+    end
+    local baseLtm = part:GetAttribute("AuditBaseLTM")
+    if type(baseLtm) == "number" then
+        part.LocalTransparencyModifier = baseLtm
+    end
     local baseM = part:GetAttribute("AuditBaseMaterial")
     if type(baseM) == "string" and Enum.Material[baseM] then
         part.Material = Enum.Material[baseM]
@@ -60,24 +89,28 @@ end
 function WeaponStyle:_apply(cfg)
     pcall(function()
         local parts = self:_weaponParts()
+        local wantTrans = math.clamp(cfg.transparency or 0, 0, 1)
         for _, part in ipairs(parts) do
             self:_rememberBase(part)
-            if not cfg or not cfg.enabled then
+            if not cfg.enabled then
                 self:_restorePart(part)
             else
-                local matName = cfg.material
-                if type(matName) ~= "string" or matName == "" or matName == "Default" then
-                    self:_restorePart(part)
+                part.Transparency = wantTrans
+                if wantTrans > 0 then
+                    part.LocalTransparencyModifier = wantTrans
                 else
+                    local baseLtm = part:GetAttribute("AuditBaseLTM")
+                    part.LocalTransparencyModifier = type(baseLtm) == "number" and baseLtm or 0
+                end
+                local matName = cfg.material
+                if type(matName) == "string" and matName ~= "" and matName ~= "Default" then
                     local enumMat = Enum.Material[matName]
                     if enumMat then
                         self:_applySurface(part, matName)
                         part.Material = enumMat
-                        local mp = self.app.materialPresets
-                        local tint = mp and mp.tintFor(matName, part.Color) or part.Color
-                        part.Color = tint
                     end
                 end
+                part.Color = self:_weaponColor(cfg, part.Color)
             end
         end
     end)
