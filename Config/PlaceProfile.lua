@@ -104,20 +104,34 @@ function PlaceProfile.getWeaponState()
     return nil
 end
 
-local function hookReplace(owner, key, handler)
-    local hookUtil = PlaceProfile._hookUtil
-    if hookUtil and hookUtil.replace then
-        return hookUtil.replace(owner, key, handler)
+local function captureAuditOrig()
+    local g = getgenv()
+    g.AUDIT_ORIG = g.AUDIT_ORIG or {}
+    local mods = gameModules()
+    local cws = mods.ClientWeaponState
+    local net = mods.Net
+    if type(g.AUDIT_ORIG.predictShot) ~= "function" then
+        g.AUDIT_ORIG.predictShot = cws.predictShot
+    elseif cws.predictShot ~= g.AUDIT_ORIG.predictShot then
+        cws.predictShot = g.AUDIT_ORIG.predictShot
     end
-    local orig = owner[key]
-    if type(orig) ~= "function" then
+    if type(g.AUDIT_ORIG.netEvent) ~= "function" then
+        g.AUDIT_ORIG.netEvent = net.event
+    elseif net.event ~= g.AUDIT_ORIG.netEvent then
+        net.event = g.AUDIT_ORIG.netEvent
+    end
+    return g.AUDIT_ORIG
+end
+
+local function hookReplace(owner, key, trueOrig, handler)
+    if type(trueOrig) ~= "function" then
         return nil, nil
     end
     owner[key] = function(...)
-        return handler(orig, ...)
+        return handler(trueOrig, ...)
     end
-    return orig, function()
-        owner[key] = orig
+    return trueOrig, function()
+        owner[key] = trueOrig
     end
 end
 
@@ -128,15 +142,20 @@ local function dispatchShot(origin, direction, extra)
     if direction.Magnitude < 1e-4 then
         return
     end
+    if PlaceProfile._dispatchingShot then
+        return
+    end
+    PlaceProfile._dispatchingShot = true
     for _, cb in ipairs(PlaceProfile._shotCallbacks) do
         pcall(cb, origin, direction, extra)
     end
-    local audit = getgenv().BetaAudit
-    if audit and audit.tracers and audit.config and audit.config.tracers and audit.config.tracers.enabled then
-        pcall(function()
-            audit.tracers:drawTracer(origin, direction)
-        end)
-    end
+    PlaceProfile._dispatchingShot = false
+end
+
+local function queueDispatchShot(origin, direction, extra)
+    task.defer(function()
+        pcall(dispatchShot, origin, direction, extra)
+    end)
 end
 
 function PlaceProfile.getTeam(player)
@@ -188,6 +207,7 @@ function PlaceProfile._installNetHooks()
     end
     PlaceProfile._netHooked = true
 
+    local origs = captureAuditOrig()
     local mods = gameModules()
     local Net = mods.Net
     local fireId = idFor("Fire")
@@ -195,7 +215,12 @@ function PlaceProfile._installNetHooks()
     local shotFxId = idFor("ShotFx")
     PlaceProfile._shotFxNetId = shotFxId
     local pscId = idFor("PlayerStateChanged")
-    local _, restoreEvent = hookReplace(Net, "event", function(oldEvent, netId, ...)
+    local trueNetEvent = origs.netEvent
+    local _, restoreEvent = hookReplace(Net, "event", trueNetEvent, function(oldEvent, netId, ...)
+        if PlaceProfile._inNetEvent then
+            return oldEvent(netId, ...)
+        end
+        PlaceProfile._inNetEvent = true
         local args = { ... }
         if netIdEqual(netId, fireId) then
             local silent = PlaceProfile.silentShot
@@ -217,16 +242,6 @@ function PlaceProfile._installNetHooks()
                 end
             end
             PlaceProfile._lastFireArgs = args
-            local fo, fd = PlaceProfile.vectorsFromFireArgs(table.unpack(args))
-            if fo and fd then
-                dispatchShot(fo, fd, args[1])
-            end
-        end
-        if netIdEqual(netId, shotFxId) then
-            local fo, fd = PlaceProfile.vectorsFromFireArgs(table.unpack(args))
-            if fo and fd then
-                dispatchShot(fo, fd, args[1])
-            end
         end
         if netIdEqual(netId, pscId) then
             noteTeamFromPayload(args[1])
@@ -234,7 +249,15 @@ function PlaceProfile._installNetHooks()
         for _, listener in ipairs(PlaceProfile._netListeners) do
             pcall(listener, netId, table.unpack(args))
         end
-        return oldEvent(netId, table.unpack(args))
+        local ok, result = pcall(function()
+            return oldEvent(netId, table.unpack(args))
+        end)
+        PlaceProfile._inNetEvent = false
+        if ok then
+            return result
+        end
+        warn("[Audit] Net.event forward failed:", result)
+        return nil
     end)
     if restoreEvent then
         table.insert(PlaceProfile._disposables, restoreEvent)
@@ -364,13 +387,15 @@ function PlaceProfile.ensureWeaponHooks()
     if PlaceProfile._predictHooked then
         return
     end
+    local origs = captureAuditOrig()
     local ClientWeaponState = gameModules().ClientWeaponState
-    if type(ClientWeaponState.predictShot) ~= "function" then
+    local truePredict = origs.predictShot
+    if type(truePredict) ~= "function" then
         warn("[Audit] ClientWeaponState.predictShot missing")
         return
     end
 
-    local _, restorePredict = hookReplace(ClientWeaponState, "predictShot", function(
+    local _, restorePredict = hookReplace(ClientWeaponState, "predictShot", truePredict, function(
         origPredict,
         weaponState,
         shotTime,
@@ -379,6 +404,10 @@ function PlaceProfile.ensureWeaponHooks()
         flag2,
         ...
     )
+        if PlaceProfile._inPredictShot then
+            return origPredict(weaponState, shotTime, flag1, look, flag2, ...)
+        end
+        PlaceProfile._inPredictShot = true
         local extraArgs = table.pack(...)
         PlaceProfile._lastWeaponState = weaponState
         PlaceProfile._lastShotArgs = {
@@ -421,15 +450,29 @@ function PlaceProfile.ensureWeaponHooks()
             PlaceProfile._lastWorkLook = workLook
         end)
 
-        local shotResult = origPredict(
-            weaponState,
-            shotTime,
-            flag1,
-            workLook,
-            flag2,
-            table.unpack(extraArgs, 1, extraArgs.n)
-        )
-
+        local okShot, shotOut = pcall(function()
+            return origPredict(
+                weaponState,
+                shotTime,
+                flag1,
+                workLook,
+                flag2,
+                table.unpack(extraArgs, 1, extraArgs.n)
+            )
+        end)
+        PlaceProfile._inPredictShot = false
+        if not okShot then
+            warn("[Audit] predictShot forward failed:", shotOut)
+            return origPredict(
+                weaponState,
+                shotTime,
+                flag1,
+                look,
+                flag2,
+                table.unpack(extraArgs, 1, extraArgs.n)
+            )
+        end
+        local shotResult = shotOut
         pcall(function()
             local silent = PlaceProfile.silentShot
             local cam = workspace.CurrentCamera
@@ -437,9 +480,8 @@ function PlaceProfile.ensureWeaponHooks()
                 silent.clampShotResult(shotResult, cam, silentPoint, shotResult.origin)
             end
             local origin, direction, extra = shotVectorsFromState(weaponState, shotResult)
-            dispatchShot(origin, direction, extra)
+            queueDispatchShot(origin, direction, extra)
         end)
-
         return shotResult
     end)
     if restorePredict then
@@ -560,6 +602,24 @@ function PlaceProfile.dispose()
     end
     PlaceProfile._disposables = {}
     PlaceProfile._shotCallbacks = {}
+    PlaceProfile._netHooked = nil
+    PlaceProfile._predictHooked = nil
+    PlaceProfile._predictModifiers = {}
+    PlaceProfile._inNetEvent = false
+    PlaceProfile._inPredictShot = false
+    PlaceProfile._dispatchingShot = false
+    local g = getgenv()
+    if g.AUDIT_ORIG then
+        pcall(function()
+            local mods = gameModules()
+            if g.AUDIT_ORIG.predictShot then
+                mods.ClientWeaponState.predictShot = g.AUDIT_ORIG.predictShot
+            end
+            if g.AUDIT_ORIG.netEvent then
+                mods.Net.event = g.AUDIT_ORIG.netEvent
+            end
+        end)
+    end
 end
 
 return PlaceProfile

@@ -122,7 +122,18 @@ local function deployFromManifest(gitRef)
     return true, version
 end
 
+local function unloadPreviousAudit()
+    local g = getgenv()
+    if g.BetaAudit and g.BetaAudit.placeProfile and g.BetaAudit.placeProfile.dispose then
+        pcall(function()
+            g.BetaAudit.placeProfile.dispose()
+        end)
+    end
+    g.BetaAudit = nil
+end
+
 local function runInit()
+    unloadPreviousAudit()
     getgenv().AUDIT_ROOT = LOCAL_ROOT
     getgenv().AUDIT_LOAD = loadstring or load
     getgenv().AUDIT_REQUIRE = require or (getrenv and getrenv().require)
