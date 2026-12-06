@@ -40,7 +40,6 @@ function AimCombat.new(app)
         _fovAim = nil,
         _fovRage = nil,
         _lastRageShot = 0,
-        _spreadHandle = nil,
         _savedCam = nil,
     }, AimCombat)
 end
@@ -320,54 +319,12 @@ function AimCombat:_spinTick(dt)
     root.CFrame = CFrame.new(pos) * CFrame.Angles(0, self._spinYaw, 0)
 end
 
-function AimCombat:_spreadModifier(ws)
-    local SpreadUtil = self.app.spreadUtil
-    if SpreadUtil and SpreadUtil.configOn() then
-        SpreadUtil.zeroWeaponState(ws)
-    end
-    return nil
-end
-
-function AimCombat:_bindSpread()
-    if self._spreadHandle then
-        return
-    end
-    local profile = self.app.placeProfile
-    if not profile.addPredictModifier then
-        return
-    end
-    local fn = function(ws)
-        return self:_spreadModifier(ws)
-    end
-    self._spreadHandle = profile.addPredictModifier(fn)
-    profile.ensureWeaponHooks()
-end
-
-function AimCombat:_unbindSpread()
-    if self._spreadHandle then
-        pcall(function()
-            self._spreadHandle:Disconnect()
-        end)
-        self._spreadHandle = nil
-    end
-end
-
-function AimCombat:_syncSpread()
-    local cfg = self.app.config.aim
-    if cfg and cfg.noSpread then
-        self:_bindSpread()
-    else
-        self:_unbindSpread()
-    end
-end
-
 function AimCombat:start()
     self:stop()
     local cfg = self.app.config.aim
     if not cfg then
         return
     end
-    self:_syncSpread()
     local needRender = cfg.aimbot or cfg.rage or cfg.drawFov
     if needRender then
         self._renderConn = self.app.services.RunService.RenderStepped:Connect(function(dt)
@@ -384,7 +341,6 @@ end
 function AimCombat:stop()
     self:_hideFovDraw()
     self:_restoreCamState()
-    self:_unbindSpread()
     if self._renderConn then
         self._renderConn:Disconnect()
         self._renderConn = nil

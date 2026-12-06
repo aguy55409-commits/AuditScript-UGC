@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.14.3"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.15.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -55,7 +55,7 @@ PlaceProfile.setAimUtil(AimUtil)
 
 local AuditEsp = import("Features/AuditEsp.lua")
 local OffScreen = import("Features/OffScreen.lua")
-local Bhop = import("Features/Bhop.lua")
+local NoSpread = import("Features/NoSpread.lua")
 local TracerAudit = import("Features/TracerAudit.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
@@ -106,7 +106,7 @@ state.tracers = TracerAudit.new(state)
 state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
-state.bhop = Bhop.new(state)
+state.noSpread = NoSpread.new(state)
 
 local function applyFeatures()
     if Config.visual.espEnabled then
@@ -130,16 +130,15 @@ local function applyFeatures()
         state.weaponStyle:stop()
     end
     local a = Config.aim
-    if a and (a.aimbot or a.spin or a.rage or a.noSpread) then
+    if a and (a.aimbot or a.spin or a.rage) then
         state.aimCombat:start()
     else
         state.aimCombat:stop()
     end
-    local mov = Config.movement
-    if mov and (mov.bhop or mov.noLandSlow) then
-        state.bhop:start()
+    if a and a.noSpread then
+        state.noSpread:start()
     else
-        state.bhop:stop()
+        state.noSpread:stop()
     end
 end
 
@@ -149,7 +148,7 @@ local function shutdown()
     state.tracers:stop()
     state.weaponStyle:stop()
     state.aimCombat:stop()
-    state.bhop:stop()
+    state.noSpread:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

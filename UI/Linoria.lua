@@ -62,7 +62,7 @@ function UI.build(ctx)
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
     AimBox:AddToggle("NoSpread", {
-        Text = "No spread (zero bloom on shot)",
+        Text = "No spread (bloom + move inaccuracy)",
         Default = state.config.aim.noSpread,
     })
 
@@ -90,15 +90,7 @@ function UI.build(ctx)
         Rounding = 0,
         Suffix = "ms",
     })
-    local AimRight = Tabs.Aim:AddRightGroupbox("Movement")
-    AimRight:AddToggle("Bhop", {
-        Text = "Auto bhop (hold Space)",
-        Default = state.config.movement and state.config.movement.bhop,
-    })
-    AimRight:AddToggle("NoLandSlow", {
-        Text = "No landing slowdown",
-        Default = state.config.movement and state.config.movement.noLandSlow,
-    })
+    local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -235,11 +227,6 @@ function UI.build(ctx)
         c.visual.skeleton = toggleVal("SkeletonEsp", c.visual.skeleton)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
         c.visual.offScreen = toggleVal("OffScreen", c.visual.offScreen)
-        if not c.movement then
-            c.movement = { bhop = false }
-        end
-        c.movement.bhop = toggleVal("Bhop", c.movement.bhop)
-        c.movement.noLandSlow = toggleVal("NoLandSlow", c.movement.noLandSlow)
         local tr = c.tracers
         tr.enabled = toggleVal("Tracers", tr.enabled)
         tr.duration = (optVal("TracerDuration", (tr.duration or 0.4) * 100) or 40) / 100
@@ -264,8 +251,6 @@ function UI.build(ctx)
         "NoSpread",
         "Rage",
         "RageAutoShoot",
-        "Bhop",
-        "NoLandSlow",
         "AuditEsp",
         "SkeletonEsp",
         "HeadDot",

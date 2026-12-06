@@ -73,10 +73,6 @@ return {
         rageCamDistance = 14,
         noSpread = false,
     },
-    movement = {
-        bhop = false,
-        noLandSlow = false,
-    },
     report = {
         autoStamp = true,
     },

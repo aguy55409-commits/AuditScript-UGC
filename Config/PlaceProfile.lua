@@ -456,12 +456,9 @@ function PlaceProfile.ensureWeaponHooks()
 
         local workLook = look
         pcall(function()
-            local SpreadUtil = nil
-            pcall(function()
-                SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
-            end)
-            if SpreadUtil and SpreadUtil.configOn and SpreadUtil.configOn() then
-                SpreadUtil.zeroWeaponState(weaponState)
+            local SpreadUtil = getgenv().BetaAudit and getgenv().BetaAudit.spreadUtil
+            if SpreadUtil and SpreadUtil.applyPreShot then
+                workLook = SpreadUtil.applyPreShot(weaponState, workLook)
             end
             for _, mod in ipairs(PlaceProfile._predictModifiers) do
                 local out = mod(weaponState, shotTime, flag1, workLook, flag2)

@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.14.3",
+  "version": "audit-0.15.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -21,7 +21,7 @@
     "Features/TracerAudit.lua",
     "Features/AimCombat.lua",
     "Features/OffScreen.lua",
-    "Features/Bhop.lua",
+    "Features/NoSpread.lua",
     "Features/WeaponStyle.lua",
     "UI/Linoria.lua",
     "dev/bootstrap.lua"
