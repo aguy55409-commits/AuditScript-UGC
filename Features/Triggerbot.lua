@@ -138,6 +138,10 @@ function Triggerbot:_shootAt(worldPos)
     if ws and fr and fr.zeroWeaponFireTimers then
         fr.zeroWeaponFireTimers(ws)
     end
+    if profile.emitClientFire then
+        profile.emitClientFire({ aimPos = worldPos })
+        return
+    end
     if typeof(worldPos) == "Vector3" and profile.fireAt and profile.fireAt(worldPos) then
         return
     end

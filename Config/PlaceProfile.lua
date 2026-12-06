@@ -42,11 +42,14 @@ local function gameModules()
     if not shared then
         error("[Audit] ReplicatedStorage.Shared missing — be in the game place")
     end
+    local configFolder = shared:FindFirstChild("Config")
+    local weaponConfigMod = configFolder and configFolder:FindFirstChild("WeaponConfig")
     PlaceProfile._gameMods = {
         Shared = shared,
         NetNames = auditRequire(shared.NetNames),
         Net = auditRequire(shared.Net),
         ClientWeaponState = auditRequire(shared.Logic.ClientWeaponState),
+        WeaponConfig = weaponConfigMod and auditRequire(weaponConfigMod) or nil,
     }
     return PlaceProfile._gameMods
 end
@@ -90,10 +93,30 @@ function PlaceProfile.gameModules()
     return gameModules()
 end
 
+local function weaponStateReady(ws)
+    if type(ws) ~= "table" then
+        return false
+    end
+    if rawget(ws, "bloom") == nil or rawget(ws, "localSeq") == nil then
+        return false
+    end
+    local ok, mods = pcall(gameModules)
+    if not ok or not mods or not mods.ClientWeaponState then
+        return rawget(ws, "equippedSlot") ~= nil
+    end
+    local equipped = mods.ClientWeaponState.equipped
+    if type(equipped) ~= "function" then
+        return rawget(ws, "equippedSlot") ~= nil
+    end
+    local slot = equipped(ws)
+    return type(slot) == "table" and type(slot.id) == "string"
+end
+
 function PlaceProfile.getWeaponState()
-    if PlaceProfile._lastWeaponState then
+    if weaponStateReady(PlaceProfile._lastWeaponState) then
         return PlaceProfile._lastWeaponState
     end
+    PlaceProfile._lastWeaponState = nil
     if not getgc then
         return nil
     end
@@ -103,7 +126,7 @@ function PlaceProfile.getWeaponState()
     end
     PlaceProfile._nextWeaponGcScan = now + 2.5
     for _, v in ipairs(getgc(true)) do
-        if type(v) == "table" and rawget(v, "bloom") ~= nil and rawget(v, "localSeq") ~= nil then
+        if weaponStateReady(v) then
             PlaceProfile._lastWeaponState = v
             return v
         end
@@ -512,27 +535,68 @@ function PlaceProfile.ensureWeaponHooks()
     end
 end
 
-local function hasLookFields(look)
-    if type(look) ~= "table" then
-        return false
+local function resolveShotContext(ws, template)
+    local mods = gameModules()
+    local CWS = mods.ClientWeaponState
+    local equipped = CWS.equipped and CWS.equipped(ws)
+    if type(equipped) ~= "table" or type(equipped.id) ~= "string" then
+        return nil
     end
-    for _ in pairs(look) do
-        return true
+    local weaponConfig = template and template.weaponConfig
+    if type(weaponConfig) ~= "table" or weaponConfig.id ~= equipped.id then
+        weaponConfig = nil
+        local wcMod = mods.WeaponConfig
+        if wcMod and type(wcMod.get) == "function" then
+            weaponConfig = wcMod.get(equipped.id)
+        end
     end
-    return false
+    if type(weaponConfig) ~= "table" then
+        return nil
+    end
+    local altFire = template and template.flag1 == true or false
+    local ads = template and template.flag2 == true or false
+    return {
+        equipped = equipped,
+        weaponConfig = weaponConfig,
+        altFire = altFire,
+        ads = ads,
+    }
 end
 
-function PlaceProfile.invokePredictShot()
+local function fireRemoteInstance()
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local direct = remotes and remotes:FindFirstChild("Fire")
+    if direct and direct:IsA("RemoteEvent") then
+        return direct
+    end
+    local ok, remote = pcall(function()
+        local Net = gameModules().Net
+        local fireId = PlaceProfile._fireNetId or idFor("Fire")
+        if fireId ~= nil then
+            return Net.event(fireId)
+        end
+        return Net.event("Fire")
+    end)
+    if ok and remote then
+        return remote
+    end
+    return nil
+end
+
+--[[ predictShot (state) + Remotes.Fire payload — correct arity: altFire?, WeaponConfig, ads? ]]
+function PlaceProfile.emitClientFire(opts)
+    opts = opts or {}
     if PlaceProfile._inPredictShot then
         return false
     end
     PlaceProfile.ensureWeaponHooks()
-    local CWS = gameModules().ClientWeaponState
-    if type(CWS.predictShot) ~= "function" then
-        return false
-    end
     local ws = PlaceProfile.getWeaponState()
     if not ws then
+        return false
+    end
+    local template = PlaceProfile._lastShotArgs
+    local ctx = resolveShotContext(ws, template)
+    if not ctx then
         return false
     end
     local audit = getgenv().BetaAudit
@@ -541,107 +605,101 @@ function PlaceProfile.invokePredictShot()
         fr.zeroWeaponFireTimers(ws)
     end
     local shotTime = workspace:GetServerTimeNow()
-    local template = PlaceProfile._lastShotArgs
-    local cam = workspace.CurrentCamera
-    local aimUtil = PlaceProfile._aimUtil
-    local attempts = {}
-    local silent = audit and audit.silentAim
+    local CWS = gameModules().ClientWeaponState
+    local okPredict, shotResult = pcall(
+        CWS.predictShot,
+        ws,
+        shotTime,
+        ctx.altFire,
+        ctx.weaponConfig,
+        ctx.ads
+    )
+    if not okPredict or type(shotResult) ~= "table" then
+        local now = os.clock()
+        if now - (PlaceProfile._lastFireAtWarn or 0) > 2 then
+            PlaceProfile._lastFireAtWarn = now
+            warn("[Audit] emitClientFire predictShot failed:", shotResult)
+        end
+        return false
+    end
+    PlaceProfile._lastWeaponState = ws
+    PlaceProfile._lastShotArgs = {
+        shotTime = shotTime,
+        flag1 = ctx.altFire,
+        weaponConfig = ctx.weaponConfig,
+        flag2 = ctx.ads,
+    }
+
+    local origin, direction = shotVectorsFromState(ws, shotResult)
+    local aimPos = opts.aimPos
+    if typeof(aimPos) == "Vector3" and typeof(origin) == "Vector3" then
+        local delta = aimPos - origin
+        if delta.Magnitude > 0.05 then
+            direction = delta.Unit
+        end
+    end
+    if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
+        return false
+    end
+
+    local payload
+    local seed = PlaceProfile._lastFireArgs and PlaceProfile._lastFireArgs[1]
+    if type(seed) == "table" and table.clone then
+        payload = table.clone(seed)
+    else
+        payload = {}
+    end
+    payload.weaponId = ctx.equipped.id
+    payload.origin = origin
+    payload.aimDir = direction
+    payload.shotTime = shotTime
+    payload.seq = shotResult.seq or ws.localSeq
+    if payload.alt == nil then
+        payload.alt = ctx.altFire
+    end
+    if payload.aiming == nil then
+        payload.aiming = ctx.ads
+    end
+
+    local args = { payload }
+    PlaceProfile.patchFirePayload(args)
+    payload = args[1]
+
+    local remote = fireRemoteInstance()
+    if not remote then
+        return false
+    end
+    local okFire, fireErr = pcall(function()
+        remote:FireServer(payload)
+    end)
+    if not okFire then
+        local now = os.clock()
+        if now - (PlaceProfile._lastFireAtWarn or 0) > 2 then
+            PlaceProfile._lastFireAtWarn = now
+            warn("[Audit] emitClientFire FireServer failed:", fireErr)
+        end
+        return false
+    end
+    PlaceProfile._lastFireArgs = args
+    pcall(queueDispatchShot, origin, direction, shotResult)
+    return true
+end
+
+function PlaceProfile.invokePredictShot()
+    local audit = getgenv().BetaAudit
     local aimPos
+    local silent = audit and audit.silentAim
     if silent and silent.pickTarget then
         _, aimPos = silent:pickTarget()
     end
-    if aimUtil and cam then
-        local baseLook = template and (template.look or template.weaponConfig)
-        local look
-        if typeof(aimPos) == "Vector3" and aimUtil.lookAtPosition then
-            look = aimUtil.lookAtPosition(cam, aimPos, baseLook, audit)
-        else
-            look = aimUtil.syncLookToCamera(cam, baseLook, audit)
-        end
-        if template then
-            table.insert(attempts, function()
-                return CWS.predictShot(ws, shotTime, template.flag1, look, template.flag2)
-            end)
-        end
-        table.insert(attempts, function()
-            return CWS.predictShot(ws, shotTime, look)
-        end)
-    end
-    table.insert(attempts, function()
-        return CWS.predictShot(ws, shotTime)
-    end)
-    table.insert(attempts, function()
-        return CWS.predictShot(ws)
-    end)
-    for _, attempt in ipairs(attempts) do
-        local ok = pcall(attempt)
-        if ok then
-            return true
-        end
-    end
-    return false
+    return PlaceProfile.emitClientFire({ aimPos = aimPos })
 end
 
 function PlaceProfile.fireAt(worldPos)
     if typeof(worldPos) ~= "Vector3" then
         return false
     end
-    if PlaceProfile._inPredictShot then
-        return false
-    end
-    local template = PlaceProfile._lastShotArgs
-    if not template then
-        return false
-    end
-    local lookTemplate = template.look
-    if not hasLookFields(lookTemplate) and hasLookFields(template.weaponConfig) then
-        lookTemplate = template.weaponConfig
-    end
-    if not hasLookFields(lookTemplate) then
-        lookTemplate = nil
-    end
-    PlaceProfile.ensureWeaponHooks()
-    local CWS = gameModules().ClientWeaponState
-    local ws = PlaceProfile.getWeaponState()
-    if not ws then
-        return false
-    end
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return false
-    end
-    local audit = getgenv().BetaAudit
-    local aimUtil = PlaceProfile._aimUtil
-    local look
-    if lookTemplate then
-        if table.clone then
-            look = table.clone(lookTemplate)
-        else
-            look = {}
-            for k, v in pairs(lookTemplate) do
-                look[k] = v
-            end
-        end
-    else
-        look = {}
-    end
-    if aimUtil and aimUtil.patchLookAt then
-        aimUtil.patchLookAt(cam, worldPos, look, audit)
-    elseif aimUtil and aimUtil.lookAtPosition then
-        look = aimUtil.lookAtPosition(cam, worldPos, look, audit)
-    end
-    local shotTime = workspace:GetServerTimeNow()
-    local ok, err = pcall(function()
-        CWS.predictShot(ws, shotTime, template.flag1, look, template.flag2)
-    end)
-    if not ok then
-        local now = os.clock()
-        if now - (PlaceProfile._lastFireAtWarn or 0) > 2 then
-            PlaceProfile._lastFireAtWarn = now
-            warn("[Audit] fireAt failed:", err)
-        end
-    end
-    return ok
+    return PlaceProfile.emitClientFire({ aimPos = worldPos })
 end
 
 function PlaceProfile.onShotFired(callback)
