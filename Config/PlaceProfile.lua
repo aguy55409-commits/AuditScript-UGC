@@ -134,9 +134,9 @@ function PlaceProfile.getWeaponState(forceScan)
     local best, bestScore = nil, -1
     local scoreFn
     local audit = getgenv().BetaAudit
-    local nsh = audit and audit.noSpreadHook
-    if nsh and nsh.weaponStateScore then
-        scoreFn = nsh.weaponStateScore
+    local we = audit and audit.weaponEquip
+    if we and we.weaponStateScore then
+        scoreFn = we.weaponStateScore
     end
     for _, v in ipairs(getgc(true)) do
         if weaponStateReady(v) then
@@ -203,14 +203,6 @@ local function captureAuditOrigNetEvent()
 end
 
 local function combatFirePatchOn()
-    local audit = getgenv().BetaAudit
-    local cfg = audit and audit.config and audit.config.aim
-    if not cfg then
-        return false
-    end
-    if cfg.noSpread == true then
-        return true
-    end
     return false
 end
 
@@ -253,13 +245,6 @@ local function patchOneFirePayload(audit, payload)
     local util = audit.firePayloadUtil
     if util and util.looksLikePayload and not util.looksLikePayload(payload) then
         return
-    end
-    local cfg = audit.config.aim
-    local nsh = audit.noSpreadHook
-    if cfg.noSpread == true and nsh and nsh.shouldApplyToPayload and nsh.straightenFirePayload then
-        if nsh.shouldApplyToPayload(payload) then
-            nsh.straightenFirePayload(payload)
-        end
     end
 end
 

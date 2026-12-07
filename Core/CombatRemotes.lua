@@ -71,14 +71,6 @@ local function findFireRemote()
 end
 
 function CombatRemotes.combatPatchEnabled()
-    local audit = getgenv().BetaAudit
-    local cfg = audit and audit.config and audit.config.aim
-    if not cfg then
-        return false
-    end
-    if cfg.noSpread == true then
-        return true
-    end
     return false
 end
 

@@ -79,13 +79,9 @@ function UI.build(ctx)
     })
 
     local AssistBox = Tabs.Combat:AddLeftGroupbox("Combat assist")
-    AssistBox:AddToggle("NoSpread", {
-        Text = "No spread (perfect)",
-        Default = state.config.aim.noSpread == true,
-    })
-    AssistBox:AddToggle("AutoReload", {
-        Text = "Auto reload (empty mag)",
-        Default = state.config.aim.autoReload == true,
+    AssistBox:AddToggle("RapidFire", {
+        Text = "Rapid fire (equipped gun)",
+        Default = state.config.aim.rapidFire == true,
     })
     AssistBox:AddToggle("PredictionLead", {
         Text = "Movement prediction",
@@ -436,8 +432,7 @@ function UI.build(ctx)
             aim.recoilPull = toggleVal("RecoilPull", aim.recoilPull)
             aim.recoilPullStrength = (optVal("RecoilPullStrength", (aim.recoilPullStrength or 0.82) * 100) or 82) / 100
             aim.recoilPullSpeed = optVal("RecoilPullSpeed", aim.recoilPullSpeed or 22)
-            aim.noSpread = toggleVal("NoSpread", aim.noSpread == true)
-            aim.autoReload = toggleVal("AutoReload", aim.autoReload)
+            aim.rapidFire = toggleVal("RapidFire", aim.rapidFire == true)
             aim.predictionLead = toggleVal("PredictionLead", aim.predictionLead ~= false)
             aim.predictionMs = optVal("PredictionMs", aim.predictionMs or 85)
             local pri = optVal("TargetPriority", aim.targetPriority or "fov")
@@ -555,8 +550,7 @@ function UI.build(ctx)
         "DrawFov",
         "Spin",
         "RecoilPull",
-        "NoSpread",
-        "AutoReload",
+        "RapidFire",
         "PredictionLead",
         "WalkSpeedBoost",
         "JumpBoost",

@@ -5,8 +5,6 @@ function RapidFire.new(app)
     return setmetatable({
         app = app,
         _hb = nil,
-        _input = nil,
-        _lastMacroShot = 0,
     }, RapidFire)
 end
 
@@ -19,26 +17,21 @@ function RapidFire:_enabled()
     return cfg and cfg.rapidFire == true
 end
 
-function RapidFire:_interval()
-    local cfg = self:_cfg()
-    local rate = math.clamp(cfg and cfg.rapidFireRate or 22, 4, 60)
-    return 1 / rate
-end
-
 function RapidFire:_fireHook()
     return self.app.fireRateHook
 end
 
-function RapidFire:_macroShot()
-    local cfg = self:_cfg()
-    if cfg and cfg.rapidFireMacro == false then
-        return
-    end
+function RapidFire:_gunState()
     local profile = self.app.placeProfile
-    if not profile or not profile.invokePredictShot then
-        return
+    local we = self.app.weaponEquip
+    if not profile or not we then
+        return nil
     end
-    profile.invokePredictShot()
+    local ws = profile._lastWeaponState or (profile.getWeaponState and profile.getWeaponState())
+    if ws and we.isGunEquippedState(ws) then
+        return ws
+    end
+    return nil
 end
 
 function RapidFire:start()
@@ -46,22 +39,23 @@ function RapidFire:start()
     if not self:_enabled() then
         return
     end
+    local we = self.app.weaponEquip
+    if we and we.warm then
+        we.warm()
+    end
     local profile = self.app.placeProfile
     if profile and profile.ensureWeaponHooks then
         profile.ensureWeaponHooks()
-    end
-    if profile and profile.syncNetEventHook then
-        profile.syncNetEventHook()
     end
     local hook = self:_fireHook()
     if hook and hook.install then
         hook.install({
             placeProfile = profile,
             hookUtil = self.app.hookUtil,
+            weaponEquip = we,
         })
     end
     local UIS = self.app.services.UserInputService
-    self._lastMacroShot = 0
     self._hb = self.app.services.RunService.Heartbeat:Connect(function()
         if not self:_enabled() then
             return
@@ -69,17 +63,11 @@ function RapidFire:start()
         if not UIS or not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
             return
         end
-        local now = os.clock()
-        if now - self._lastMacroShot < self:_interval() then
-            return
-        end
-        self._lastMacroShot = now
-        local ws = profile and profile._lastWeaponState
+        local ws = self:_gunState()
         local frHook = self:_fireHook()
         if ws and frHook and frHook.zeroWeaponFireTimers then
             frHook.zeroWeaponFireTimers(ws)
         end
-        self:_macroShot()
     end)
 end
 

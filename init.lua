@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.31.3"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.32.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -66,8 +66,8 @@ local AuditEsp = import("Features/AuditEsp.lua")
 local OffScreen = import("Features/OffScreen.lua")
 local RecoilPull = import("Features/RecoilPull.lua")
 local AimCombat = import("Features/AimCombat.lua")
-local NoSpreadHook = import("Core/NoSpreadHook.lua")
-local NoSpread = import("Features/NoSpread.lua")
+local WeaponEquip = import("Core/WeaponEquip.lua")
+local RapidFire = import("Features/RapidFire.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
 local Chams = import("Features/Chams.lua")
 local Crosshair = import("Features/Crosshair.lua")
@@ -80,7 +80,6 @@ local Movement = import("Features/Movement.lua")
 local FovChanger = import("Features/FovChanger.lua")
 local Watermark = import("Features/Watermark.lua")
 local AntiAfk = import("Features/AntiAfk.lua")
-local AutoReload = import("Features/AutoReload.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -122,7 +121,7 @@ local state = {
     aimPredict = AimPredict,
     virtualInput = VirtualInput,
     materialPresets = MaterialPresets,
-    noSpreadHook = NoSpreadHook,
+    weaponEquip = WeaponEquip,
 }
 
 if not Config.movement then
@@ -143,7 +142,7 @@ state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.recoilPull = RecoilPull.new(state)
-state.noSpreadFeat = NoSpread.new(state)
+state.rapidFire = RapidFire.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
@@ -155,7 +154,6 @@ state.fullbright = Fullbright.new(state)
 state.fovChanger = FovChanger.new(state)
 state.watermark = Watermark.new(state)
 state.antiAfk = AntiAfk.new(state)
-state.autoReload = AutoReload.new(state)
 
 local function movementActive()
     local m = Config.movement
@@ -238,17 +236,12 @@ local function applyFeatures()
     else
         state.recoilPull:stop()
     end
-    if a and a.noSpread then
-        state.noSpreadFeat:start()
+    if a and a.rapidFire then
+        state.rapidFire:start()
     else
-        state.noSpreadFeat:stop()
+        state.rapidFire:stop()
     end
-    if a and a.autoReload then
-        state.autoReload:start()
-    else
-        state.autoReload:stop()
-    end
-    if a and (a.noSpread or a.recoilPull or a.autoReload) then
+    if a and (a.rapidFire or a.recoilPull) then
         pcall(PlaceProfile.ensureWeaponHooks)
     end
     if PlaceProfile.syncNetEventHook then
@@ -272,8 +265,7 @@ local function shutdown()
     state.antiAfk:stop()
     state.aimCombat:stop()
     state.recoilPull:stop()
-    state.noSpreadFeat:stop()
-    state.autoReload:stop()
+    state.rapidFire:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

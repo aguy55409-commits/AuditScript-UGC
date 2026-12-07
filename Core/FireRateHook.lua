@@ -29,6 +29,22 @@ local function rapidOn()
     return audit and audit.config and audit.config.aim and audit.config.aim.rapidFire == true
 end
 
+local function gunEquipped(weaponState, deps)
+    if type(weaponState) ~= "table" then
+        return false
+    end
+    local we = deps and deps.weaponEquip
+    if we and we.isGunEquippedState then
+        return we.isGunEquippedState(weaponState)
+    end
+    local audit = getgenv().BetaAudit
+    we = audit and audit.weaponEquip
+    if we and we.isGunEquippedState then
+        return we.isGunEquippedState(weaponState)
+    end
+    return false
+end
+
 local function keyLooksTimer(name)
     if type(name) ~= "string" then
         return false
@@ -105,7 +121,7 @@ local function fnLooksFireRate(name)
     return false
 end
 
-local function wrapFn(owner, name, orig, hookUtil)
+local function wrapFn(owner, name, orig, hookUtil, deps)
     local lk = string.lower(name)
     local function handler(oldFn, ...)
         if not rapidOn() then
@@ -114,21 +130,25 @@ local function wrapFn(owner, name, orig, hookUtil)
         local args = table.pack(...)
         for i = 1, args.n do
             if type(args[i]) == "table" and rawget(args[i], "bloom") ~= nil and rawget(args[i], "localSeq") ~= nil then
-                zeroFireTimers(args[i])
+                if gunEquipped(args[i], deps) then
+                    zeroFireTimers(args[i])
+                end
             end
         end
         if lk == "canfire" then
-            return true
-        end
-        if lk == "wantsshot" then
-            local ok, result = pcall(oldFn, ...)
-            if ok and result == false then
+            local ws = args[1]
+            if gunEquipped(ws, deps) then
+                zeroFireTimers(ws)
+                local ok, result = pcall(oldFn, ...)
+                if ok and result == true then
+                    return true
+                end
                 return true
             end
-            if ok then
-                return result
-            end
-            return true
+            return oldFn(...)
+        end
+        if lk == "wantsshot" then
+            return oldFn(...)
         end
         local results = table.pack(pcall(oldFn, ...))
         if not results[1] then
@@ -157,14 +177,14 @@ local function wrapFn(owner, name, orig, hookUtil)
     return restore
 end
 
-local function hookTable(mod, tag, hookUtil)
+local function hookTable(mod, tag, hookUtil, deps)
     if type(mod) ~= "table" then
         return 0
     end
     local n = 0
     for key, value in pairs(mod) do
         if type(key) == "string" and type(value) == "function" and fnLooksFireRate(key) then
-            local restore = wrapFn(mod, key, value, hookUtil)
+            local restore = wrapFn(mod, key, value, hookUtil, deps)
             if restore then
                 table.insert(FireRateHook._restores, restore)
                 n += 1
@@ -175,12 +195,13 @@ local function hookTable(mod, tag, hookUtil)
 end
 
 function FireRateHook.install(deps)
+    deps = deps or {}
     if FireRateHook._installed then
         return true
     end
-    deps = deps or {}
     local placeProfile = deps.placeProfile
     local hookUtil = deps.hookUtil
+    FireRateHook._deps = deps
     if not placeProfile or not placeProfile.gameModules then
         return false
     end
@@ -190,7 +211,7 @@ function FireRateHook.install(deps)
     end
     local total = 0
     if type(mods.ClientWeaponState) == "table" then
-        total += hookTable(mods.ClientWeaponState, "CWS", hookUtil)
+        total += hookTable(mods.ClientWeaponState, "CWS", hookUtil, deps)
         for key, value in pairs(mods.ClientWeaponState) do
             if type(key) == "string" and type(value) == "function" then
                 local lk = string.lower(key)
@@ -238,7 +259,7 @@ function FireRateHook.install(deps)
             weaponStats = req(wsScript)
         end)
         if type(weaponStats) == "table" then
-            total += hookTable(weaponStats, "WeaponStats", hookUtil)
+            total += hookTable(weaponStats, "WeaponStats", hookUtil, deps)
         end
     end
     FireRateHook._installed = total > 0
