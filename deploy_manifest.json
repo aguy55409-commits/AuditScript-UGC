@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.26.1",
+  "version": "audit-0.27.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -32,6 +32,9 @@
     "Features/Triggerbot.lua",
     "Features/Backtrack.lua",
     "Features/Movement.lua",
+    "Features/FovChanger.lua",
+    "Features/Watermark.lua",
+    "Features/AntiAfk.lua",
     "Features/Chams.lua",
     "Features/Crosshair.lua",
     "Features/Fullbright.lua",
@@ -39,6 +42,7 @@
     "Features/SpeedHud.lua",
     "Features/WeaponStyle.lua",
     "UI/Linoria.lua",
+    "UI/UITheme.lua",
     "dev/bootstrap.lua"
   ]
 }
