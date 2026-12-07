@@ -1,0 +1,3 @@
+{
+  "source": "local L = game.ReplicatedStorage.Shared.Logic\nfor _, n in ipairs({\"ShotDirection\", \"FastLaneLook\", \"Rng\", \"BulletClearance\"}) do\n  local m = L:FindFirstChild(n)\n  if m then print(\"=== \"..n..\" ===\"); print(decompile(m)) end\nend\n"
+}

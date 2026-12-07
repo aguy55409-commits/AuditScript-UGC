@@ -1,0 +1,3 @@
+{
+  "source": "local inst = game.ReplicatedStorage.Shared.Logic.Spread\nprint(decompile(inst))\n"
+}

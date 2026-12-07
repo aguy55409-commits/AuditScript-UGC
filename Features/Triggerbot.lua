@@ -213,14 +213,6 @@ function Triggerbot:_fireOnce(aimPos)
     if typeof(aimPos) == "Vector3" then
         opts.aimPos = aimPos
     end
-    local cfg = self:_cfg()
-    local silent = self.app.silentAim
-    if silent and cfg and cfg.silentAim and silent.pickTarget then
-        local _, pos = silent:pickTarget()
-        if typeof(pos) == "Vector3" then
-            opts.aimPos = pos
-        end
-    end
 
     if profile and profile.emitClientFire and profile.emitClientFire(opts) then
         return true

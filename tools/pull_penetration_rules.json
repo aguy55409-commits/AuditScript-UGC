@@ -1,0 +1,3 @@
+{
+  "source": "local read = readfile or (syn and syn.readfile)\nfor _, rel in ipairs({\"Shared.Logic.ArcRoseRules\", \"Shared.Logic.BedwarsDamage\", \"Shared.Config.ProjectileConfig\"}) do\n  local path = \"UGCDump/\" .. rel .. \".lua\"\n  local body = read(path)\n  print(\"===FILE \" .. path .. \"===\")\n  print(body)\n  print(\"===END===\")\nend\nlocal index = game:GetService(\"HttpService\"):JSONDecode(read(\"UGCDump/index.json\"))\nfor _, e in ipairs(index.modules) do\n  if e.rel:find(\"Penet\") or e.rel:find(\"penet\") or e.rel:find(\"Ballistic\") or e.rel:find(\"Hitscan\") or e.rel:find(\"Ray\") then\n    print(\"[pen-mod]\", e.rel)\n  end\nend\n"
+}

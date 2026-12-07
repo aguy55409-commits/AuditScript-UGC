@@ -1,0 +1,3 @@
+{
+  "source": "local decomp = decompile\nlocal lp = game:GetService(\"Players\").LocalPlayer\nlocal ps = lp and lp:FindFirstChild(\"PlayerScripts\")\nif not ps then print(\"no PlayerScripts\") return end\nlocal hits = {}\nfor _, d in ipairs(ps:GetDescendants()) do\n  if d:IsA(\"ModuleScript\") or d:IsA(\"LocalScript\") then\n    local ok, src = pcall(function() return decomp(d) end)\n    if ok and src then\n      if src:find(\"aimDir\") or src:find(\"ShotValidation\") or (src:find(\"weaponId\") and src:find(\"origin\")) then\n        hits[#hits+1] = { d:GetFullName(), #src }\n        print(\"[ps]\", d:GetFullName(), #src)\n      end\n    end\n  end\nend\nprint(\"[ps] total\", #hits)\n"
+}

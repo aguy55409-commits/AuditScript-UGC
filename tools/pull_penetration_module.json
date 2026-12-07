@@ -1,0 +1,3 @@
+{
+  "source": "local read = readfile or (syn and syn.readfile)\nlocal path = \"UGCDump/Shared.Logic.Penetration.lua\"\nlocal ok, body = pcall(function() return read(path) end)\nif not ok then\n  local inst = game.ReplicatedStorage.Shared.Logic:FindFirstChild(\"Penetration\")\n  if inst then body = decompile(inst) write(path, body) end\nend\nprint(body or \"missing\")\n"
+}

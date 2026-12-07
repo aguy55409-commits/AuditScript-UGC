@@ -194,7 +194,7 @@ local function combatFirePatchOn()
     if not cfg then
         return false
     end
-    if cfg.silentAim == true then
+    if cfg.noSpread == true then
         return true
     end
     return false
@@ -241,10 +241,9 @@ local function patchOneFirePayload(audit, payload)
         return
     end
     local cfg = audit.config.aim
-    local sa = audit.silentAim
-    if sa and sa.prepareServerFire and cfg.silentAim then
-        sa:prepareServerFire(payload)
-        return
+    local nsh = audit.noSpreadHook
+    if cfg.noSpread == true and nsh and nsh.straightenFirePayload then
+        nsh.straightenFirePayload(payload)
     end
 end
 
@@ -780,13 +779,7 @@ function PlaceProfile.emitClientFire(opts)
 end
 
 function PlaceProfile.invokePredictShot()
-    local audit = getgenv().BetaAudit
-    local aimPos
-    local silent = audit and audit.silentAim
-    if silent and silent.pickTarget then
-        _, aimPos = silent:pickTarget()
-    end
-    return PlaceProfile.emitClientFire({ aimPos = aimPos })
+    return PlaceProfile.emitClientFire({})
 end
 
 function PlaceProfile.fireAt(worldPos)

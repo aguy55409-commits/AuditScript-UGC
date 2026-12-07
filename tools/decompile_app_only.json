@@ -1,0 +1,4 @@
+{
+  "pid": "22196",
+  "source": "local app = game.Players.LocalPlayer.PlayerScripts.TacticalUI.App\nlocal s = decompile(app)\nprint(\"[app] bytes\", #s)\nlocal keys = {\"FireServer\", \"aimDir\", \"weaponId\", \"predictShot\", \"ShotDirection\", \"Remotes.Fire\"}\nfor _, key in ipairs(keys) do\n  local n = 0\n  for line in s:gmatch(\"[^\\n]+\") do\n    if line:find(key, 1, true) then\n      n += 1\n      if n <= 12 then print(\"[\"..key..\"]\", line) end\n    end\n  end\n  print(\"[\"..key..\"] count\", n)\nend\n"
+}

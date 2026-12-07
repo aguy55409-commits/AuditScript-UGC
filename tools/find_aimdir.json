@@ -1,0 +1,3 @@
+{
+  "source": "local read = readfile or (syn and syn.readfile)\nlocal index = game:GetService(\"HttpService\"):JSONDecode(read(\"UGCDump/index.json\"))\nfor _, e in ipairs(index.modules) do\n  local body = read(e.path)\n  if body and body:find(\"aimDir\") then\n    print(\"[aimDir]\", e.rel, #body)\n  end\nend\nlocal ci = read(\"UGCDump/client_index.json\")\nif ci then\n  for _, e in ipairs(game:GetService(\"HttpService\"):JSONDecode(ci)) do\n    local body = read(e.path)\n    if body and body:find(\"aimDir\") then\n      print(\"[aimDir-client]\", e.full)\n    end\n  end\nend\n"
+}

@@ -78,24 +78,11 @@ function UI.build(ctx)
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
 
-    local SilentBox = Tabs.Combat:AddLeftGroupbox("Silent aim")
-    SilentBox:AddToggle("SilentAim", {
-        Text = "Silent aim (server aimDir)",
-        Default = state.config.aim.silentAim,
-    })
-    SilentBox:AddSlider("SilentAimFov", {
-        Text = "Silent FOV",
-        Default = state.config.aim.silentAimFov or 120,
-        Min = 15,
-        Max = 360,
-        Rounding = 0,
-    })
-    SilentBox:AddToggle("SilentVisibleOnly", {
-        Text = "Silent visible only",
-        Default = state.config.aim.silentVisibleOnly == true,
-    })
-
     local AssistBox = Tabs.Combat:AddLeftGroupbox("Combat assist")
+    AssistBox:AddToggle("NoSpread", {
+        Text = "No spread (perfect)",
+        Default = state.config.aim.noSpread == true,
+    })
     AssistBox:AddToggle("AutoReload", {
         Text = "Auto reload (empty mag)",
         Default = state.config.aim.autoReload == true,
@@ -478,9 +465,7 @@ function UI.build(ctx)
             aim.recoilPull = toggleVal("RecoilPull", aim.recoilPull)
             aim.recoilPullStrength = (optVal("RecoilPullStrength", (aim.recoilPullStrength or 0.82) * 100) or 82) / 100
             aim.recoilPullSpeed = optVal("RecoilPullSpeed", aim.recoilPullSpeed or 22)
-            aim.silentAim = toggleVal("SilentAim", aim.silentAim)
-            aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
-            aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
+            aim.noSpread = toggleVal("NoSpread", aim.noSpread == true)
             aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
             aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 100)
             aim.triggerbotMaxDistance = optVal("TriggerbotMaxDistance", aim.triggerbotMaxDistance or 650)
@@ -607,8 +592,7 @@ function UI.build(ctx)
         "DrawFov",
         "Spin",
         "RecoilPull",
-        "SilentAim",
-        "SilentVisibleOnly",
+        "NoSpread",
         "AutoReload",
         "PredictionLead",
         "Triggerbot",
@@ -651,7 +635,6 @@ function UI.build(ctx)
             "SpinSpeed",
             "RecoilPullStrength",
             "RecoilPullSpeed",
-            "SilentAimFov",
             "PredictionMs",
             "TargetPriority",
             "TriggerbotDelay",

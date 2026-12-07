@@ -76,7 +76,7 @@ function CombatRemotes.combatPatchEnabled()
     if not cfg then
         return false
     end
-    if cfg.silentAim == true then
+    if cfg.noSpread == true then
         return true
     end
     return false

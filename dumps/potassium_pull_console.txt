@@ -1,0 +1,1596 @@
+﻿[UGCDump] done
+===FILE UGCDump/Shared.Logic.ClientWeaponState.lua 8371===
+-- Decompiled with Potassium's decompiler.
+
+local u1 = require("../Config/WeaponConfig");
+local u2 = require("./Spread");
+local u3 = require("./Recoil");
+local u4 = require("./Stability");
+local u5 = require("./MatchRules");
+local u6 = require("./SingleReload");
+local u7 = require("../Config/Agents/Nihong");
+local u8 = require("./SkinChroma");
+local u9 = {};
+
+local function copySlot(p10) -- Line: 53
+    if type(p10) ~= "table" or type(p10.id) ~= "string" then
+        return nil;
+    end;
+
+    local v11 = {
+        id = p10.id,
+        magazine = p10.magazine or 0,
+        reserve = p10.reserve or 0
+    };
+    local v12;
+
+    if type(p10.skinId) == "string" then
+        v12 = p10.skinId;
+    else
+        v12 = nil;
+    end;
+
+    v11.skinId = v12;
+    local v13;
+
+    if type(p10.skinChroma) == "string" then
+        v13 = p10.skinChroma;
+    else
+        v13 = nil;
+    end;
+
+    v11.skinChroma = v13;
+
+    return v11;
+end;
+
+function u9.new() -- Line: 66
+    -- upvalues: u4 (copy)
+    return {
+        equippedSlot = nil,
+        seed = nil,
+        canFireAt = (1 / 0),
+        beamRegenAt = 0,
+        beamOverheatUntil = 0,
+        beamTriggerHeld = false,
+        reloadingUntil = 0,
+        reloadDuration = 0,
+        localSeq = 0,
+        ackSeq = 0,
+        shotIndex = 0,
+        lastShotTime = (-1 / 0),
+        bloom = 0,
+        shotInBurst = 0,
+        nextFireAt = (-1 / 0),
+        slots = {},
+        stability = u4.new(),
+        costs = {}
+    };
+end;
+
+function u9.slotChroma(p14: table?, p15: table?, p16: string?) -- Line: 91
+    -- upvalues: u8 (copy)
+    if p14 and p14.skinId then
+        return u8.fromAttribute(p14.skinChroma);
+    end;
+
+    return u8.selected(p15, p16);
+end;
+
+function u9.equipped(p17: table) -- Line: 98
+    if p17.equippedSlot then
+        return p17.slots[p17.equippedSlot];
+    end;
+
+    return nil;
+end;
+
+function u9.applyServerState(p18: table, p19: any) -- Line: 102
+    -- upvalues: u1 (copy), copySlot (copy), u4 (copy), u9 (copy)
+    local v20 = p19.seed ~= p18.seed;
+    p18.slots = {
+        [u1.PRIMARY_SLOT] = copySlot(p19.primary),
+        [u1.SIDEARM_SLOT] = copySlot(p19.sidearm),
+        [u1.BLADESTORM_SLOT] = copySlot(p19.bladestorm)
+    };
+    p18.equippedSlot = p19.equippedSlot;
+    p18.seed = p19.seed;
+    p18.canFireAt = p19.canFireAt or 0;
+
+    if not v20 then
+        local math_max_ret = math.max(p18.ackSeq, p19.ackSeq or (p19.lastSeq or 0));
+        p18.ackSeq = math_max_ret;
+        local math_max_ret2 = math.max(0, p18.localSeq - math_max_ret);
+
+        if math_max_ret2 <= 0 or p18.reloadingUntil ~= 0 then
+            p18.reloadingUntil = p19.reloadingUntil or 0;
+            p18.reloadDuration = p19.reloadDuration or 0;
+        end;
+
+        local v21 = 0;
+        local v22 = 0;
+
+        for i, v in p18.costs do
+            if i <= math_max_ret then
+                p18.costs[i] = nil;
+            else
+                v21 = v21 + v;
+                v22 = v22 + 1;
+            end;
+        end;
+
+        local v23 = v21 + math.max(0, math_max_ret2 - v22);
+        p18.localSeq = math.max(p18.localSeq, p19.lastSeq or 0);
+        p18.shotIndex = (p19.shotIndex or 0) + math_max_ret2;
+        local v24 = u9.equipped(p18);
+
+        if v24 then
+            v24.magazine = math.max(0, v24.magazine - v23);
+        end;
+
+        if math_max_ret2 == 0 then
+            p18.beamRegenAt = p19.beamRegenAt or 0;
+            p18.beamOverheatUntil = p19.beamOverheatUntil or 0;
+            p18.beamTriggerHeld = p19.beamTriggerHeld == true;
+            p18.lastShotTime = p19.lastShotTime or p18.lastShotTime;
+            p18.bloom = p19.bloom or 0;
+            p18.shotInBurst = p19.shotInBurst or 0;
+            p18.stability = u4.fromSnapshot(p19.stability);
+        end;
+
+        return;
+    end;
+
+    p18.beamRegenAt = p19.beamRegenAt or 0;
+    p18.beamOverheatUntil = p19.beamOverheatUntil or 0;
+    p18.beamTriggerHeld = false;
+    p18.reloadingUntil = p19.reloadingUntil or 0;
+    p18.reloadDuration = p19.reloadDuration or 0;
+    p18.localSeq = p19.lastSeq or 0;
+    p18.ackSeq = p19.ackSeq or (p19.lastSeq or 0);
+    p18.shotIndex = p19.shotIndex or 0;
+    p18.lastShotTime = (-1 / 0);
+    p18.bloom = 0;
+    p18.shotInBurst = 0;
+    p18.nextFireAt = (-1 / 0);
+    p18.stability = u4.new();
+    table.clear(p18.costs);
+end;
+
+function u9.canFire(p25: table, p26: number, p27: string?, p28: number?) -- Line: 163
+    -- upvalues: u9 (copy), u5 (copy), u1 (copy), u6 (copy)
+    local v29 = u9.equipped(p25);
+
+    if not (u5.canShoot(p27) and (v29 ~= nil and v29.magazine >= (p28 or 1))) then
+        return false;
+    end;
+
+    local v30 = u1.get(v29.id);
+
+    if v29.id == u1.OVERDRIVE_BEAM and p26 < p25.beamOverheatUntil then
+        return false;
+    end;
+
+    local v31;
+
+    if p25.reloadingUntil <= p26 then
+        v31 = true;
+    else
+        local v32;
+
+        if v30 then
+            v32 = v30.singleReload;
+        else
+            v32 = nil;
+        end;
+
+        v31 = u6.canInterruptFire(v32, v29.magazine, p28);
+    end;
+
+    if p25.canFireAt <= p26 then
+        if v31 then
+            v31 = p25.nextFireAt <= p26;
+        end;
+    else
+        v31 = false;
+    end;
+
+    return v31;
+end;
+
+function u9.wantsShot(p33: string, p34: boolean, p35: boolean) -- Line: 177
+    if p33 == "Auto" then
+        return p34;
+    end;
+
+    return p35;
+end;
+
+function u9.canReload(p36: table, p37: number) -- Line: 181
+    -- upvalues: u9 (copy), u1 (copy)
+    local v38 = u9.equipped(p36);
+
+    if not (v38 and (v38.id ~= u1.BLADESTORM and (p36.equippedSlot ~= u1.KNIFE_SLOT and p36.equippedSlot ~= u1.BLADESTORM_SLOT))) then
+        return false;
+    end;
+
+    local v39 = u1.get(v38.id);
+
+    if not v39 then
+        return false;
+    end;
+
+    local v40;
+
+    if p36.reloadingUntil <= p37 and v38.magazine < v39.magazine then
+        v40 = v38.reserve > 0;
+    else
+        v40 = false;
+    end;
+
+    return v40;
+end;
+
+function u9.shouldAutoReload(p41: table, p42: number) -- Line: 198
+    -- upvalues: u9 (copy)
+    local v43 = u9.equipped(p41);
+
+    if v43 and v43.magazine <= 0 then
+        return u9.canReload(p41, p42);
+    end;
+
+    return false;
+end;
+
+function u9.predictShot(p44: table, p45: number, p46: boolean?, p47: any, p48: boolean?) -- Line: 208
+    -- upvalues: u9 (copy), u1 (copy), u2 (copy), u3 (copy), u4 (copy), u7 (copy)
+    local v49 = u9.equipped(p44);
+    local v50 = p47 or u1.get(v49.id);
+    local v51;
+
+    if p46 then
+        v51 = v50.altFire;
+    else
+        v51 = nil;
+    end;
+
+    local v52 = u2.statsFor(v50, v51, p48);
+    local v53 = not v51 and 1 or v51.ammoCost;
+    local v54;
+
+    if v51 then
+        v54 = v51.fireRate;
+    elseif p48 and v50.ads then
+        v54 = v50.ads.fireRate;
+    else
+        v54 = v50.fireRate;
+    end;
+
+    local v55 = 1 / v54;
+    local v56 = p45 - p44.lastShotTime;
+    p44.shotInBurst = u3.nextShotInBurst(p44.shotInBurst, v56, v52.burstReset);
+    local v57, v58 = u2.shotBloom(v52, u2.bloomAt(v52, p44.bloom, v56), p44.shotInBurst);
+    p44.bloom = v58;
+    p44.localSeq = p44.localSeq + 1;
+    p44.shotIndex = p44.shotIndex + 1;
+    local v59, v60 = u4.fire(p44.stability, p45, v55, p44.shotIndex, v50.recoveryCurve);
+    p44.stability = v60;
+    p44.lastShotTime = p45;
+    v49.magazine = v49.magazine - v53;
+
+    if v49.id == u1.OVERDRIVE_BEAM then
+        local OVERDRIVE = u7.OVERDRIVE;
+        p44.beamTriggerHeld = true;
+        p44.beamRegenAt = p45 + OVERDRIVE.ammoRegenDelay;
+
+        if v49.magazine < 1 then
+            p44.beamOverheatUntil = p45 + OVERDRIVE.overheat;
+            p44.beamTriggerHeld = false;
+        end;
+    end;
+
+    if p45 < p44.reloadingUntil then
+        p44.reloadingUntil = 0;
+        p44.reloadDuration = 0;
+    end;
+
+    p44.costs[p44.localSeq] = v53;
+    p44.nextFireAt = math.max(p44.nextFireAt + v55, p45 + v55 * 0.9);
+
+    return {
+        seq = p44.localSeq,
+        shotIndex = p44.shotIndex,
+        shotInBurst = p44.shotInBurst,
+        bloom = v57,
+        shotTime = p45,
+        ammoCost = v53,
+        stability = v59,
+        burstStart = v60.burstStart,
+        after = v60
+    };
+end;
+
+function u9.releaseBeam(p61: table, p62: number) -- Line: 261
+    -- upvalues: u7 (copy)
+    if p61.beamTriggerHeld then
+        p61.beamRegenAt = p62 + u7.OVERDRIVE.ammoRegenDelay;
+    end;
+
+    p61.beamTriggerHeld = false;
+end;
+
+return table.freeze(u9);
+===END UGCDump/Shared.Logic.ClientWeaponState.lua===
+===FILE UGCDump/Shared.Net.lua 1822===
+-- Decompiled with Potassium's decompiler.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage");
+local v1 = require("./NetNames");
+local v2 = require("./UnreliableNetNames");
+local u3 = {};
+
+for _, v in v1 do
+    u3[v] = true;
+end;
+
+local u4 = {};
+
+for _, v in v2 do
+    u4[v] = true;
+end;
+
+local v5 = {};
+
+local function resolve(p6: string, p7: string) -- Line: 20
+    -- upvalues: ReplicatedStorage (copy)
+    local Remotes = ReplicatedStorage:WaitForChild("Remotes");
+    local v8 = Remotes:FindFirstChild(p6);
+
+    if v8 ~= nil then
+        return v8;
+    end;
+
+    if not game:GetService("RunService"):IsServer() then
+        return Remotes:WaitForChild(p6);
+    end;
+
+    warn((`[Net] remote {p6} missing from the place; creating it. Re-sync Rojo before publishing.`));
+    local Instance_new_ret = Instance.new(p7);
+    Instance_new_ret.Name = p6;
+    Instance_new_ret.Parent = Remotes;
+
+    return Instance_new_ret;
+end;
+
+function v5.event(p9: string) -- Line: 36
+    -- upvalues: u3 (copy), resolve (copy)
+    local v10 = (p9 == "BedwarsEnchantRequest" or p9 == "BedwarsEnchantState") and true or p9 == "BedwarsEnchantFx";
+    local success, result = pcall(function() -- Line: 39
+        return workspace:GetAttribute("GameMode");
+    end);
+    local v11 = u3[p9];
+
+    if v11 then
+        v10 = v11;
+    elseif success then
+        if v10 then
+            v10 = result == "Bedwars";
+        end;
+    else
+        v10 = success;
+    end;
+
+    local v12 = `unknown remote {p9}`;
+    assert(v10, v12);
+
+    return resolve(p9, "RemoteEvent");
+end;
+
+function v5.unreliable(p13: string) -- Line: 46
+    -- upvalues: u4 (copy), resolve (copy)
+    local v14 = u4[p13];
+    local v15 = `unknown unreliable remote {p13}`;
+    assert(v14, v15);
+
+    return resolve(p13, "UnreliableRemoteEvent");
+end;
+
+return v5;
+===END UGCDump/Shared.Net.lua===
+===FILE UGCDump/Shared.Config.ProjectileConfig.lua 101===
+-- Decompiled with Potassium's decompiler.
+
+return table.freeze({
+    GRAVITY = 89.28571428571429
+});
+===END UGCDump/Shared.Config.ProjectileConfig.lua===
+===FILE UGCDump/index.json 22709===
+{"modules":[{"rel":"Shared.Config.ProjectileConfig","path":"UGCDump/Shared.Config.ProjectileConfig.lua","bytes":101},{"rel":"Shared.Config.WeaponConfig","path":"UGCDump/Shared.Config.WeaponConfig.lua","bytes":12832},{"rel":"Shared.Config.WeaponPak","path":"UGCDump/Shared.Config.WeaponPak.lua","bytes":23455},{"rel":"Shared.Config.WeaponSoundSplit","path":"UGCDump/Shared.Config.WeaponSoundSplit.lua","bytes":1939},{"rel":"Shared.Fx.ProjectileModels","path":"UGCDump/Shared.Fx.ProjectileModels.lua","bytes":4489},{"rel":"Shared.Logic.AbilityArmsRules","path":"UGCDump/Shared.Logic.AbilityArmsRules.lua","bytes":3215},{"rel":"Shared.Logic.AbilityCharges","path":"UGCDump/Shared.Logic.AbilityCharges.lua","bytes":1545},{"rel":"Shared.Logic.AbilityHands","path":"UGCDump/Shared.Logic.AbilityHands.lua","bytes":815},{"rel":"Shared.Logic.AbilityPrediction","path":"UGCDump/Shared.Logic.AbilityPrediction.lua","bytes":3711},{"rel":"Shared.Logic.AbilityRules","path":"UGCDump/Shared.Logic.AbilityRules.lua","bytes":2133},{"rel":"Shared.Logic.AbilitySfx","path":"UGCDump/Shared.Logic.AbilitySfx.lua","bytes":1445},{"rel":"Shared.Logic.AbilityStatus","path":"UGCDump/Shared.Logic.AbilityStatus.lua","bytes":14620},{"rel":"Shared.Logic.AcsRules","path":"UGCDump/Shared.Logic.AcsRules.lua","bytes":1792},{"rel":"Shared.Logic.AdsOptic","path":"UGCDump/Shared.Logic.AdsOptic.lua","bytes":1244},{"rel":"Shared.Logic.AfkRules","path":"UGCDump/Shared.Logic.AfkRules.lua","bytes":1576},{"rel":"Shared.Logic.AgentBodies","path":"UGCDump/Shared.Logic.AgentBodies.lua","bytes":532},{"rel":"Shared.Logic.AgentMasteryRules","path":"UGCDump/Shared.Logic.AgentMasteryRules.lua","bytes":22974},{"rel":"Shared.Logic.AgentSelectRules","path":"UGCDump/Shared.Logic.AgentSelectRules.lua","bytes":604},{"rel":"Shared.Logic.AgentSlots","path":"UGCDump/Shared.Logic.AgentSlots.lua","bytes":505},{"rel":"Shared.Logic.Agents.GuinaifenRules","path":"UGCDump/Shared.Logic.Agents.GuinaifenRules.lua","bytes":3035},{"rel":"Shared.Logic.Agents.HeimengRules","path":"UGCDump/Shared.Logic.Agents.HeimengRules.lua","bytes":2576},{"rel":"Shared.Logic.Agents.MudieRules","path":"UGCDump/Shared.Logic.Agents.MudieRules.lua","bytes":4416},{"rel":"Shared.Logic.Agents.NaimaRules","path":"UGCDump/Shared.Logic.Agents.NaimaRules.lua","bytes":2342},{"rel":"Shared.Logic.Agents.NihongRules","path":"UGCDump/Shared.Logic.Agents.NihongRules.lua","bytes":1984},{"rel":"Shared.Logic.Agents.RuinaRules","path":"UGCDump/Shared.Logic.Agents.RuinaRules.lua","bytes":6180},{"rel":"Shared.Logic.Agents.VaneRules","path":"UGCDump/Shared.Logic.Agents.VaneRules.lua","bytes":8789},{"rel":"Shared.Logic.Agents.WeisiRules","path":"UGCDump/Shared.Logic.Agents.WeisiRules.lua","bytes":6021},{"rel":"Shared.Logic.Agents.XiasiRules","path":"UGCDump/Shared.Logic.Agents.XiasiRules.lua","bytes":6477},{"rel":"Shared.Logic.Agents.YeluRules","path":"UGCDump/Shared.Logic.Agents.YeluRules.lua","bytes":3699},{"rel":"Shared.Logic.AimAssist","path":"UGCDump/Shared.Logic.AimAssist.lua","bytes":3478},{"rel":"Shared.Logic.AimLayer","path":"UGCDump/Shared.Logic.AimLayer.lua","bytes":1563},{"rel":"Shared.Logic.AnnouncerQueue","path":"UGCDump/Shared.Logic.AnnouncerQueue.lua","bytes":1510},{"rel":"Shared.Logic.AnnouncerRules","path":"UGCDump/Shared.Logic.AnnouncerRules.lua","bytes":7181},{"rel":"Shared.Logic.ArcRoseRules","path":"UGCDump/Shared.Logic.ArcRoseRules.lua","bytes":2935},{"rel":"Shared.Logic.Armor","path":"UGCDump/Shared.Logic.Armor.lua","bytes":402},{"rel":"Shared.Logic.AutoFire","path":"UGCDump/Shared.Logic.AutoFire.lua","bytes":4245},{"rel":"Shared.Logic.BarrierRules","path":"UGCDump/Shared.Logic.BarrierRules.lua","bytes":3549},{"rel":"Shared.Logic.BeamRules","path":"UGCDump/Shared.Logic.BeamRules.lua","bytes":1634},{"rel":"Shared.Logic.BedwarsBoard","path":"UGCDump/Shared.Logic.BedwarsBoard.lua","bytes":853},{"rel":"Shared.Logic.BedwarsCatalog","path":"UGCDump/Shared.Logic.BedwarsCatalog.lua","bytes":3867},{"rel":"Shared.Logic.BedwarsDamage","path":"UGCDump/Shared.Logic.BedwarsDamage.lua","bytes":1181},{"rel":"Shared.Logic.BedwarsInventoryRules","path":"UGCDump/Shared.Logic.BedwarsInventoryRules.lua","bytes":8561},{"rel":"Shared.Logic.BedwarsRules","path":"UGCDump/Shared.Logic.BedwarsRules.lua","bytes":2841},{"rel":"Shared.Logic.BlastRules","path":"UGCDump/Shared.Logic.BlastRules.lua","bytes":4439},{"rel":"Shared.Logic.BlindsideRules","path":"UGCDump/Shared.Logic.BlindsideRules.lua","bytes":2307},{"rel":"Shared.Logic.BlockBreak","path":"UGCDump/Shared.Logic.BlockBreak.lua","bytes":1576},{"rel":"Shared.Logic.BlockGrid","path":"UGCDump/Shared.Logic.BlockGrid.lua","bytes":6689},{"rel":"Shared.Logic.BlockRules","path":"UGCDump/Shared.Logic.BlockRules.lua","bytes":1842},{"rel":"Shared.Logic.BootSplashRules","path":"UGCDump/Shared.Logic.BootSplashRules.lua","bytes":520},{"rel":"Shared.Logic.BreakableWallRules","path":"UGCDump/Shared.Logic.BreakableWallRules.lua","bytes":436},{"rel":"Shared.Logic.BuddyRules","path":"UGCDump/Shared.Logic.BuddyRules.lua","bytes":2857},{"rel":"Shared.Logic.BulletClearance","path":"UGCDump/Shared.Logic.BulletClearance.lua","bytes":11336},{"rel":"Shared.Logic.BuyRequestRules","path":"UGCDump/Shared.Logic.BuyRequestRules.lua","bytes":1251},{"rel":"Shared.Logic.BuyRules","path":"UGCDump/Shared.Logic.BuyRules.lua","bytes":7741},{"rel":"Shared.Logic.CameraMath","path":"UGCDump/Shared.Logic.CameraMath.lua","bytes":2112},{"rel":"Shared.Logic.CameraRecoil","path":"UGCDump/Shared.Logic.CameraRecoil.lua","bytes":1821},{"rel":"Shared.Logic.CardProfile","path":"UGCDump/Shared.Logic.CardProfile.lua","bytes":2863},{"rel":"Shared.Logic.ChainRope","path":"UGCDump/Shared.Logic.ChainRope.lua","bytes":3480},{"rel":"Shared.Logic.Champs21","path":"UGCDump/Shared.Logic.Champs21.lua","bytes":1145},{"rel":"Shared.Logic.ChatTags","path":"UGCDump/Shared.Logic.ChatTags.lua","bytes":1408},{"rel":"Shared.Logic.CheatRules","path":"UGCDump/Shared.Logic.CheatRules.lua","bytes":28734},{"rel":"Shared.Logic.ChestRules","path":"UGCDump/Shared.Logic.ChestRules.lua","bytes":1789},{"rel":"Shared.Logic.ClientWeaponState","path":"UGCDump/Shared.Logic.ClientWeaponState.lua","bytes":8371},{"rel":"Shared.Logic.CompetitiveQueueRules","path":"UGCDump/Shared.Logic.CompetitiveQueueRules.lua","bytes":25374},{"rel":"Shared.Logic.ConcussionDrift","path":"UGCDump/Shared.Logic.ConcussionDrift.lua","bytes":985},{"rel":"Shared.Logic.CrosshairCode","path":"UGCDump/Shared.Logic.CrosshairCode.lua","bytes":15649},{"rel":"Shared.Logic.Damage","path":"UGCDump/Shared.Logic.Damage.lua","bytes":944},{"rel":"Shared.Logic.DamageIndicator","path":"UGCDump/Shared.Logic.DamageIndicator.lua","bytes":940},{"rel":"Shared.Logic.DamagePopup","path":"UGCDump/Shared.Logic.DamagePopup.lua","bytes":577},{"rel":"Shared.Logic.DecayRules","path":"UGCDump/Shared.Logic.DecayRules.lua","bytes":4400},{"rel":"Shared.Logic.Directivity","path":"UGCDump/Shared.Logic.Directivity.lua","bytes":2458},{"rel":"Shared.Logic.DisplacementRules","path":"UGCDump/Shared.Logic.DisplacementRules.lua","bytes":4919},{"rel":"Shared.Logic.DistanceCurves","path":"UGCDump/Shared.Logic.DistanceCurves.lua","bytes":2315},{"rel":"Shared.Logic.DoorRules","path":"UGCDump/Shared.Logic.DoorRules.lua","bytes":3125},{"rel":"Shared.Logic.DropPlacement","path":"UGCDump/Shared.Logic.DropPlacement.lua","bytes":1740},{"rel":"Shared.Logic.Economy","path":"UGCDump/Shared.Logic.Economy.lua","bytes":989},{"rel":"Shared.Logic.EconomyRules","path":"UGCDump/Shared.Logic.EconomyRules.lua","bytes":39350},{"rel":"Shared.Logic.EnchantCombatRules","path":"UGCDump/Shared.Logic.EnchantCombatRules.lua","bytes":1216},{"rel":"Shared.Logic.EnchantMiningRules","path":"UGCDump/Shared.Logic.EnchantMiningRules.lua","bytes":854},{"rel":"Shared.Logic.EnchantRules","path":"UGCDump/Shared.Logic.EnchantRules.lua","bytes":2622},{"rel":"Shared.Logic.EnchantState","path":"UGCDump/Shared.Logic.EnchantState.lua","bytes":1717},{"rel":"Shared.Logic.EnergyRules","path":"UGCDump/Shared.Logic.EnergyRules.lua","bytes":841},{"rel":"Shared.Logic.Env","path":"UGCDump/Shared.Logic.Env.lua","bytes":797},{"rel":"Shared.Logic.EquipPrediction","path":"UGCDump/Shared.Logic.EquipPrediction.lua","bytes":1740},{"rel":"Shared.Logic.EvacDoorRules","path":"UGCDump/Shared.Logic.EvacDoorRules.lua","bytes":5571},{"rel":"Shared.Logic.FastLaneLook","path":"UGCDump/Shared.Logic.FastLaneLook.lua","bytes":3179},{"rel":"Shared.Logic.FastLaneRules","path":"UGCDump/Shared.Logic.FastLaneRules.lua","bytes":5755},{"rel":"Shared.Logic.FinisherHold","path":"UGCDump/Shared.Logic.FinisherHold.lua","bytes":714},{"rel":"Shared.Logic.FlagAnalytics","path":"UGCDump/Shared.Logic.FlagAnalytics.lua","bytes":75737},{"rel":"Shared.Logic.FlashRules","path":"UGCDump/Shared.Logic.FlashRules.lua","bytes":5146},{"rel":"Shared.Logic.FloorGun","path":"UGCDump/Shared.Logic.FloorGun.lua","bytes":997},{"rel":"Shared.Logic.FlowRules","path":"UGCDump/Shared.Logic.FlowRules.lua","bytes":2403},{"rel":"Shared.Logic.FootstepRules","path":"UGCDump/Shared.Logic.FootstepRules.lua","bytes":2404},{"rel":"Shared.Logic.FootstepSurface","path":"UGCDump/Shared.Logic.FootstepSurface.lua","bytes":1646},{"rel":"Shared.Logic.Gait","path":"UGCDump/Shared.Logic.Gait.lua","bytes":9055},{"rel":"Shared.Logic.GamepadAim","path":"UGCDump/Shared.Logic.GamepadAim.lua","bytes":6005},{"rel":"Shared.Logic.GamepadBindings","path":"UGCDump/Shared.Logic.GamepadBindings.lua","bytes":2848},{"rel":"Shared.Logic.GatecrashRules","path":"UGCDump/Shared.Logic.GatecrashRules.lua","bytes":2311},{"rel":"Shared.Logic.GeneratorRules","path":"UGCDump/Shared.Logic.GeneratorRules.lua","bytes":2434},{"rel":"Shared.Logic.GunGameRules","path":"UGCDump/Shared.Logic.GunGameRules.lua","bytes":4084},{"rel":"Shared.Logic.GunHold","path":"UGCDump/Shared.Logic.GunHold.lua","bytes":3023},{"rel":"Shared.Logic.HapticRules","path":"UGCDump/Shared.Logic.HapticRules.lua","bytes":1211},{"rel":"Shared.Logic.HealRules","path":"UGCDump/Shared.Logic.HealRules.lua","bytes":2471},{"rel":"Shared.Logic.HeldItem","path":"UGCDump/Shared.Logic.HeldItem.lua","bytes":1292},{"rel":"Shared.Logic.HighlightRules","path":"UGCDump/Shared.Logic.HighlightRules.lua","bytes":5346},{"rel":"Shared.Logic.History","path":"UGCDump/Shared.Logic.History.lua","bytes":3793},{"rel":"Shared.Logic.Hitbox","path":"UGCDump/Shared.Logic.Hitbox.lua","bytes":3060},{"rel":"Shared.Logic.HitboxConfig","path":"UGCDump/Shared.Logic.HitboxConfig.lua","bytes":4718},{"rel":"Shared.Logic.HotbarRules","path":"UGCDump/Shared.Logic.HotbarRules.lua","bytes":6654},{"rel":"Shared.Logic.ImpactMark","path":"UGCDump/Shared.Logic.ImpactMark.lua","bytes":575},{"rel":"Shared.Logic.ImpactSounds","path":"UGCDump/Shared.Logic.ImpactSounds.lua","bytes":2238},{"rel":"Shared.Logic.InputGlyphs","path":"UGCDump/Shared.Logic.InputGlyphs.lua","bytes":1399},{"rel":"Shared.Logic.InputPromptRules","path":"UGCDump/Shared.Logic.InputPromptRules.lua","bytes":13464},{"rel":"Shared.Logic.InteractRules","path":"UGCDump/Shared.Logic.InteractRules.lua","bytes":4184},{"rel":"Shared.Logic.JamRules","path":"UGCDump/Shared.Logic.JamRules.lua","bytes":1037},{"rel":"Shared.Logic.KeybindRules","path":"UGCDump/Shared.Logic.KeybindRules.lua","bytes":1055},{"rel":"Shared.Logic.KillBannerAnim","path":"UGCDump/Shared.Logic.KillBannerAnim.lua","bytes":7463},{"rel":"Shared.Logic.KillPresentation","path":"UGCDump/Shared.Logic.KillPresentation.lua","bytes":426},{"rel":"Shared.Logic.KillProgression","path":"UGCDump/Shared.Logic.KillProgression.lua","bytes":943},{"rel":"Shared.Logic.Kits","path":"UGCDump/Shared.Logic.Kits.lua","bytes":882},{"rel":"Shared.Logic.Knockback","path":"UGCDump/Shared.Logic.Knockback.lua","bytes":4502},{"rel":"Shared.Logic.LateAgentRules","path":"UGCDump/Shared.Logic.LateAgentRules.lua","bytes":375},{"rel":"Shared.Logic.LeerRules","path":"UGCDump/Shared.Logic.LeerRules.lua","bytes":7486},{"rel":"Shared.Logic.LegIK","path":"UGCDump/Shared.Logic.LegIK.lua","bytes":1691},{"rel":"Shared.Logic.LevitateRules","path":"UGCDump/Shared.Logic.LevitateRules.lua","bytes":287},{"rel":"Shared.Logic.LoadingRules","path":"UGCDump/Shared.Logic.LoadingRules.lua","bytes":459},{"rel":"Shared.Logic.LobbyRules","path":"UGCDump/Shared.Logic.LobbyRules.lua","bytes":3597},{"rel":"Shared.Logic.Locomotion","path":"UGCDump/Shared.Logic.Locomotion.lua","bytes":2636},{"rel":"Shared.Logic.MapHazards","path":"UGCDump/Shared.Logic.MapHazards.lua","bytes":635},{"rel":"Shared.Logic.MatchPresentation","path":"UGCDump/Shared.Logic.MatchPresentation.lua","bytes":1698},{"rel":"Shared.Logic.MatchRules","path":"UGCDump/Shared.Logic.MatchRules.lua","bytes":2546},{"rel":"Shared.Logic.MatchStats","path":"UGCDump/Shared.Logic.MatchStats.lua","bytes":7951},{"rel":"Shared.Logic.MeddleRules","path":"UGCDump/Shared.Logic.MeddleRules.lua","bytes":1779},{"rel":"Shared.Logic.MeleeRules","path":"UGCDump/Shared.Logic.MeleeRules.lua","bytes":7483},{"rel":"Shared.Logic.MinimapUtilityRules","path":"UGCDump/Shared.Logic.MinimapUtilityRules.lua","bytes":9689},{"rel":"Shared.Logic.ModeRules","path":"UGCDump/Shared.Logic.ModeRules.lua","bytes":1086},{"rel":"Shared.Logic.ModerationTravelRules","path":"UGCDump/Shared.Logic.ModerationTravelRules.lua","bytes":1854},{"rel":"Shared.Logic.MotionTrail","path":"UGCDump/Shared.Logic.MotionTrail.lua","bytes":405},{"rel":"Shared.Logic.MouseLook","path":"UGCDump/Shared.Logic.MouseLook.lua","bytes":1071},{"rel":"Shared.Logic.MovementRules","path":"UGCDump/Shared.Logic.MovementRules.lua","bytes":8956},{"rel":"Shared.Logic.NavStack","path":"UGCDump/Shared.Logic.NavStack.lua","bytes":1065},{"rel":"Shared.Logic.NetworkLatency","path":"UGCDump/Shared.Logic.NetworkLatency.lua","bytes":334},{"rel":"Shared.Logic.NightfallRules","path":"UGCDump/Shared.Logic.NightfallRules.lua","bytes":2183},{"rel":"Shared.Logic.NightmareOrbRules","path":"UGCDump/Shared.Logic.NightmareOrbRules.lua","bytes":1741},{"rel":"Shared.Logic.NihongHud","path":"UGCDump/Shared.Logic.NihongHud.lua","bytes":2203},{"rel":"Shared.Logic.NotDeadYetRules","path":"UGCDump/Shared.Logic.NotDeadYetRules.lua","bytes":1510},{"rel":"Shared.Logic.ObjectiveRules","path":"UGCDump/Shared.Logic.ObjectiveRules.lua","bytes":5996},{"rel":"Shared.Logic.Obstruction","path":"UGCDump/Shared.Logic.Obstruction.lua","bytes":1977},{"rel":"Shared.Logic.OverhealRules","path":"UGCDump/Shared.Logic.OverhealRules.lua","bytes":4615},{"rel":"Shared.Logic.PadPress","path":"UGCDump/Shared.Logic.PadPress.lua","bytes":9120},{"rel":"Shared.Logic.PaintTheWorld","path":"UGCDump/Shared.Logic.PaintTheWorld.lua","bytes":1472},{"rel":"Shared.Logic.PartyRules","path":"UGCDump/Shared.Logic.PartyRules.lua","bytes":5739},{"rel":"Shared.Logic.Penetration","path":"UGCDump/Shared.Logic.Penetration.lua","bytes":2261},{"rel":"Shared.Logic.PingRules","path":"UGCDump/Shared.Logic.PingRules.lua","bytes":3579},{"rel":"Shared.Logic.PoseBudget","path":"UGCDump/Shared.Logic.PoseBudget.lua","bytes":1670},{"rel":"Shared.Logic.PoseSolver","path":"UGCDump/Shared.Logic.PoseSolver.lua","bytes":9621},{"rel":"Shared.Logic.PovCodec","path":"UGCDump/Shared.Logic.PovCodec.lua","bytes":3922},{"rel":"Shared.Logic.PovRules","path":"UGCDump/Shared.Logic.PovRules.lua","bytes":4226},{"rel":"Shared.Logic.Progression","path":"UGCDump/Shared.Logic.Progression.lua","bytes":3346},{"rel":"Shared.Logic.ProjectileTrailRules","path":"UGCDump/Shared.Logic.ProjectileTrailRules.lua","bytes":1060},{"rel":"Shared.Logic.ProwlerRules","path":"UGCDump/Shared.Logic.ProwlerRules.lua","bytes":3929},{"rel":"Shared.Logic.RankRules","path":"UGCDump/Shared.Logic.RankRules.lua","bytes":43601},{"rel":"Shared.Logic.RankedTelemetryRules","path":"UGCDump/Shared.Logic.RankedTelemetryRules.lua","bytes":14912},{"rel":"Shared.Logic.RateLimiter","path":"UGCDump/Shared.Logic.RateLimiter.lua","bytes":612},{"rel":"Shared.Logic.RatingMath","path":"UGCDump/Shared.Logic.RatingMath.lua","bytes":8911},{"rel":"Shared.Logic.RatingRules","path":"UGCDump/Shared.Logic.RatingRules.lua","bytes":2953},{"rel":"Shared.Logic.RazorvineRules","path":"UGCDump/Shared.Logic.RazorvineRules.lua","bytes":4671},{"rel":"Shared.Logic.Recoil","path":"UGCDump/Shared.Logic.Recoil.lua","bytes":2819},{"rel":"Shared.Logic.RedirectRules","path":"UGCDump/Shared.Logic.RedirectRules.lua","bytes":3052},{"rel":"Shared.Logic.Region","path":"UGCDump/Shared.Logic.Region.lua","bytes":6915},{"rel":"Shared.Logic.RelayBoltRules","path":"UGCDump/Shared.Logic.RelayBoltRules.lua","bytes":6150},{"rel":"Shared.Logic.ReplicationRules","path":"UGCDump/Shared.Logic.ReplicationRules.lua","bytes":3001},{"rel":"Shared.Logic.ResurrectionRules","path":"UGCDump/Shared.Logic.ResurrectionRules.lua","bytes":1308},{"rel":"Shared.Logic.Rng","path":"UGCDump/Shared.Logic.Rng.lua","bytes":1047},{"rel":"Shared.Logic.RopeRules","path":"UGCDump/Shared.Logic.RopeRules.lua","bytes":6061},{"rel":"Shared.Logic.RotatingDoorRules","path":"UGCDump/Shared.Logic.RotatingDoorRules.lua","bytes":3006},{"rel":"Shared.Logic.RotationRules","path":"UGCDump/Shared.Logic.RotationRules.lua","bytes":11413},{"rel":"Shared.Logic.RotationUi","path":"UGCDump/Shared.Logic.RotationUi.lua","bytes":2121},{"rel":"Shared.Logic.RouterRules","path":"UGCDump/Shared.Logic.RouterRules.lua","bytes":4342},{"rel":"Shared.Logic.RuinaScreen","path":"UGCDump/Shared.Logic.RuinaScreen.lua","bytes":3414},{"rel":"Shared.Logic.RuseMap","path":"UGCDump/Shared.Logic.RuseMap.lua","bytes":951},{"rel":"Shared.Logic.RuseRules","path":"UGCDump/Shared.Logic.RuseRules.lua","bytes":2555},{"rel":"Shared.Logic.SeizeRules","path":"UGCDump/Shared.Logic.SeizeRules.lua","bytes":1754},{"rel":"Shared.Logic.SettingsRules","path":"UGCDump/Shared.Logic.SettingsRules.lua","bytes":7012},{"rel":"Shared.Logic.ShearRules","path":"UGCDump/Shared.Logic.ShearRules.lua","bytes":5537},{"rel":"Shared.Logic.ShotDirection","path":"UGCDump/Shared.Logic.ShotDirection.lua","bytes":1174},{"rel":"Shared.Logic.ShotValidation","path":"UGCDump/Shared.Logic.ShotValidation.lua","bytes":8325},{"rel":"Shared.Logic.SingleReload","path":"UGCDump/Shared.Logic.SingleReload.lua","bytes":2521},{"rel":"Shared.Logic.SiteArea","path":"UGCDump/Shared.Logic.SiteArea.lua","bytes":2277},{"rel":"Shared.Logic.SiteOutline","path":"UGCDump/Shared.Logic.SiteOutline.lua","bytes":10216},{"rel":"Shared.Logic.SkinAttachments","path":"UGCDump/Shared.Logic.SkinAttachments.lua","bytes":2566},{"rel":"Shared.Logic.SkinChroma","path":"UGCDump/Shared.Logic.SkinChroma.lua","bytes":3205},{"rel":"Shared.Logic.SkinGlow","path":"UGCDump/Shared.Logic.SkinGlow.lua","bytes":5317},{"rel":"Shared.Logic.SkinLightning","path":"UGCDump/Shared.Logic.SkinLightning.lua","bytes":1255},{"rel":"Shared.Logic.SkinProfile","path":"UGCDump/Shared.Logic.SkinProfile.lua","bytes":6677},{"rel":"Shared.Logic.SkinRules","path":"UGCDump/Shared.Logic.SkinRules.lua","bytes":5073},{"rel":"Shared.Logic.SlideRules","path":"UGCDump/Shared.Logic.SlideRules.lua","bytes":3081},{"rel":"Shared.Logic.SlotCycle","path":"UGCDump/Shared.Logic.SlotCycle.lua","bytes":612},{"rel":"Shared.Logic.SlowOrbRules","path":"UGCDump/Shared.Logic.SlowOrbRules.lua","bytes":3288},{"rel":"Shared.Logic.SocialRules","path":"UGCDump/Shared.Logic.SocialRules.lua","bytes":4925},{"rel":"Shared.Logic.Solarstride","path":"UGCDump/Shared.Logic.Solarstride.lua","bytes":1607},{"rel":"Shared.Logic.SpatialCues","path":"UGCDump/Shared.Logic.SpatialCues.lua","bytes":2135},{"rel":"Shared.Logic.SpawnBarrierRules","path":"UGCDump/Shared.Logic.SpawnBarrierRules.lua","bytes":1734},{"rel":"Shared.Logic.SpectateRules","path":"UGCDump/Shared.Logic.SpectateRules.lua","bytes":1088},{"rel":"Shared.Logic.SpendingRules","path":"UGCDump/Shared.Logic.SpendingRules.lua","bytes":6202},{"rel":"Shared.Logic.SpikePoseSolver","path":"UGCDump/Shared.Logic.SpikePoseSolver.lua","bytes":7540},{"rel":"Shared.Logic.SpikeStages","path":"UGCDump/Shared.Logic.SpikeStages.lua","bytes":2690},{"rel":"Shared.Logic.SprayRules","path":"UGCDump/Shared.Logic.SprayRules.lua","bytes":2177},{"rel":"Shared.Logic.Spread","path":"UGCDump/Shared.Logic.Spread.lua","bytes":1796},{"rel":"Shared.Logic.Stability","path":"UGCDump/Shared.Logic.Stability.lua","bytes":1837},{"rel":"Shared.Logic.Stance","path":"UGCDump/Shared.Logic.Stance.lua","bytes":5575},{"rel":"Shared.Logic.StreamerCoverRules","path":"UGCDump/Shared.Logic.StreamerCoverRules.lua","bytes":1091},{"rel":"Shared.Logic.SuspensionRules","path":"UGCDump/Shared.Logic.SuspensionRules.lua","bytes":5342},{"rel":"Shared.Logic.SwordRules","path":"UGCDump/Shared.Logic.SwordRules.lua","bytes":1688},{"rel":"Shared.Logic.TailSplit","path":"UGCDump/Shared.Logic.TailSplit.lua","bytes":657},{"rel":"Shared.Logic.TdmRules","path":"UGCDump/Shared.Logic.TdmRules.lua","bytes":4928},{"rel":"Shared.Logic.TeamChampion","path":"UGCDump/Shared.Logic.TeamChampion.lua","bytes":502},{"rel":"Shared.Logic.TeamUpgradeRules","path":"UGCDump/Shared.Logic.TeamUpgradeRules.lua","bytes":1582},{"rel":"Shared.Logic.TelekinesisRules","path":"UGCDump/Shared.Logic.TelekinesisRules.lua","bytes":1832},{"rel":"Shared.Logic.TeleporterRules","path":"UGCDump/Shared.Logic.TeleporterRules.lua","bytes":1564},{"rel":"Shared.Logic.Throwables","path":"UGCDump/Shared.Logic.Throwables.lua","bytes":1934},{"rel":"Shared.Logic.TouchLayout","path":"UGCDump/Shared.Logic.TouchLayout.lua","bytes":6573},{"rel":"Shared.Logic.TouchStick","path":"UGCDump/Shared.Logic.TouchStick.lua","bytes":1847},{"rel":"Shared.Logic.TriggerRule","path":"UGCDump/Shared.Logic.TriggerRule.lua","bytes":853},{"rel":"Shared.Logic.UltOrbRules","path":"UGCDump/Shared.Logic.UltOrbRules.lua","bytes":1724},{"rel":"Shared.Logic.VanePlayback","path":"UGCDump/Shared.Logic.VanePlayback.lua","bytes":2152},{"rel":"Shared.Logic.ViewmodelProjection","path":"UGCDump/Shared.Logic.ViewmodelProjection.lua","bytes":374},{"rel":"Shared.Logic.VoiceBudget","path":"UGCDump/Shared.Logic.VoiceBudget.lua","bytes":949},{"rel":"Shared.Logic.WeaponModifiers","path":"UGCDump/Shared.Logic.WeaponModifiers.lua","bytes":4199},{"rel":"Shared.Logic.WeaponPresentation","path":"UGCDump/Shared.Logic.WeaponPresentation.lua","bytes":1098},{"rel":"Shared.Logic.WeaponStats","path":"UGCDump/Shared.Logic.WeaponStats.lua","bytes":1476},{"rel":"Shared.Logic.WeaponSwapRule","path":"UGCDump/Shared.Logic.WeaponSwapRule.lua","bytes":3182},{"rel":"Shared.Logic.WeisiHud","path":"UGCDump/Shared.Logic.WeisiHud.lua","bytes":1437},{"rel":"Shared.Logic.WeisiViewRules","path":"UGCDump/Shared.Logic.WeisiViewRules.lua","bytes":373},{"rel":"Shared.Net","path":"UGCDump/Shared.Net.lua","bytes":1822},{"rel":"Shared.NetNames","path":"UGCDump/Shared.NetNames.lua","bytes":2194},{"rel":"Shared.UnreliableNetNames","path":"UGCDump/Shared.UnreliableNetNames.lua","bytes":137}],"placeId":126053292546368}
+===END UGCDump/index.json===
+:14: file does not exist
+    Stack Begin
+    Script '', Line 14
+    Stack End
+[ClientDump] wrote 49
+===FILE UGCDump/Shared.Logic.ShotValidation.lua 8325===
+-- Decompiled with Potassium's decompiler.
+
+local u1 = require("./MatchRules");
+require("./ReplicationRules");
+local u2 = {
+    MAX_ORIGIN_ERROR = 7,
+    MAX_AGE = 1,
+    MAX_LEAD = 0.1,
+    LOCKOUT_TOLERANCE = 0.05,
+    RATE_TOLERANCE = 0.9
+};
+
+local function finite(p3: number) -- Line: 44
+    local v4;
+
+    if p3 == p3 then
+        v4 = math.abs(p3) < (1 / 0);
+    else
+        v4 = false;
+    end;
+
+    return v4;
+end;
+
+local function finiteVector(p5: vector) -- Line: 48
+    local X = p5.X;
+    local v6;
+
+    if X == X then
+        v6 = math.abs(X) < (1 / 0);
+    else
+        v6 = false;
+    end;
+
+    if v6 then
+        local Y = p5.Y;
+
+        if Y == Y then
+            v6 = math.abs(Y) < (1 / 0);
+        else
+            v6 = false;
+        end;
+
+        if v6 then
+            local Z = p5.Z;
+
+            if Z == Z then
+                v6 = math.abs(Z) < (1 / 0);
+            else
+                v6 = false;
+            end;
+        end;
+    end;
+
+    return v6;
+end;
+
+function u2.validPayload(p7) -- Line: 52
+    local v8;
+
+    if typeof(p7) == "table" and (typeof(p7.weaponId) == "string" and typeof(p7.origin) == "Vector3") then
+        local origin = p7.origin;
+        local X = origin.X;
+
+        if X == X then
+            v8 = math.abs(X) < (1 / 0);
+        else
+            v8 = false;
+        end;
+
+        if v8 then
+            local Y = origin.Y;
+
+            if Y == Y then
+                v8 = math.abs(Y) < (1 / 0);
+            else
+                v8 = false;
+            end;
+
+            if v8 then
+                local Z = origin.Z;
+
+                if Z == Z then
+                    v8 = math.abs(Z) < (1 / 0);
+                else
+                    v8 = false;
+                end;
+            end;
+        end;
+
+        if v8 then
+            if typeof(p7.aimDir) == "Vector3" then
+                local aimDir = p7.aimDir;
+                local X2 = aimDir.X;
+
+                if X2 == X2 then
+                    v8 = math.abs(X2) < (1 / 0);
+                else
+                    v8 = false;
+                end;
+
+                if v8 then
+                    local Y = aimDir.Y;
+
+                    if Y == Y then
+                        v8 = math.abs(Y) < (1 / 0);
+                    else
+                        v8 = false;
+                    end;
+
+                    if v8 then
+                        local Z = aimDir.Z;
+
+                        if Z == Z then
+                            v8 = math.abs(Z) < (1 / 0);
+                        else
+                            v8 = false;
+                        end;
+                    end;
+                end;
+
+                if v8 then
+                    if typeof(p7.shotTime) == "number" then
+                        local shotTime = p7.shotTime;
+
+                        if shotTime == shotTime then
+                            v8 = math.abs(shotTime) < (1 / 0);
+                        else
+                            v8 = false;
+                        end;
+
+                        if v8 then
+                            if (p7.alt == nil or typeof(p7.alt) == "boolean") and (p7.aiming == nil or typeof(p7.aiming) == "boolean") then
+                                local v9;
+
+                                if p7.moveSpeed == nil then
+                                    if (p7.grounded == nil or typeof(p7.grounded) == "boolean") and typeof(p7.seq) == "number" then
+                                        v9 = p7.seq;
+
+                                        if v9 == v9 then
+                                            v8 = math.abs(v9) < (1 / 0);
+                                        else
+                                            v8 = false;
+                                        end;
+
+                                        if v8 then
+                                            if p7.seq > 0 and p7.seq <= 9007199254740991 then
+                                                v8 = p7.seq % 1 == 0;
+                                            else
+                                                v8 = false;
+                                            end;
+                                        end;
+                                    else
+                                        v8 = false;
+                                    end;
+                                elseif typeof(p7.moveSpeed) == "number" then
+                                    local moveSpeed = p7.moveSpeed;
+
+                                    if moveSpeed == moveSpeed then
+                                        v8 = math.abs(moveSpeed) < (1 / 0);
+                                    else
+                                        v8 = false;
+                                    end;
+
+                                    if v8 then
+                                        if p7.moveSpeed >= 0 then
+                                            if (p7.grounded == nil or typeof(p7.grounded) == "boolean") and typeof(p7.seq) == "number" then
+                                                v9 = p7.seq;
+
+                                                if v9 == v9 then
+                                                    v8 = math.abs(v9) < (1 / 0);
+                                                else
+                                                    v8 = false;
+                                                end;
+
+                                                if v8 then
+                                                    if p7.seq > 0 and p7.seq <= 9007199254740991 then
+                                                        v8 = p7.seq % 1 == 0;
+                                                    else
+                                                        v8 = false;
+                                                    end;
+                                                end;
+                                            else
+                                                v8 = false;
+                                            end;
+                                        else
+                                            v8 = false;
+                                        end;
+                                    end;
+                                else
+                                    v8 = false;
+                                end;
+                            else
+                                v8 = false;
+                            end;
+                        end;
+                    else
+                        v8 = false;
+                    end;
+                end;
+            else
+                v8 = false;
+            end;
+        end;
+    else
+        v8 = false;
+    end;
+
+    return v8;
+end;
+
+function u2.check(p10: table, p11: table, p12: number) -- Line: 75
+    -- upvalues: u1 (copy), u2 (copy)
+    local fireInterval = p11.fireInterval;
+
+    if p11.adsFireInterval ~= nil then
+        if p11.lastShotAiming == true then
+            fireInterval = p11.adsFireInterval;
+        elseif p10.aiming == true and p11.lastShotAiming ~= false then
+            fireInterval = p11.adsFireInterval;
+        end;
+    end;
+
+    if not p11.alive then
+        return false, "dead";
+    end;
+
+    if not u1.canShoot(p11.phase) then
+        return false, "phase";
+    end;
+
+    if p10.weaponId ~= p11.equippedWeaponId then
+        return false, "weapon";
+    end;
+
+    if p10.seq <= p11.lastSeq then
+        return false, "seq";
+    end;
+
+    if p12 + u2.LOCKOUT_TOLERANCE < p11.canFireAt then
+        return false, "lockout";
+    end;
+
+    if p12 + u2.LOCKOUT_TOLERANCE < p11.reloadingUntil and not p11.canInterruptReload then
+        return false, "reloading";
+    end;
+
+    if p10.shotTime > p12 + u2.MAX_LEAD then
+        return false, "future";
+    end;
+
+    if p10.shotTime < p12 - u2.MAX_AGE then
+        return false, "stale";
+    end;
+
+    if p10.shotTime - p11.lastShotTime < fireInterval * u2.RATE_TOLERANCE then
+        return false, "rate";
+    end;
+
+    if p11.magazine < (p11.ammoCost or 1) then
+        return false, "empty";
+    end;
+
+    local Magnitude = p10.aimDir.Magnitude;
+
+    if Magnitude ~= Magnitude or math.abs(Magnitude - 1) > 0.01 then
+        return false, "aim";
+    end;
+
+    if (p10.origin - p11.eyePosition).Magnitude > (p11.maxOriginError or u2.MAX_ORIGIN_ERROR) then
+        return false, "origin";
+    end;
+
+    return true, nil;
+end;
+
+return u2;
+===END UGCDump/Shared.Logic.ShotValidation.lua===
+===FILE UGCDump/Shared.Logic.EquipPrediction.lua 1740===
+-- Decompiled with Potassium's decompiler.
+
+local u1 = require("../Config/WeaponConfig");
+local u2 = require("./RateLimiter");
+local u3 = {
+    TIMEOUT = 1
+};
+local u4 = {
+    [u1.PRIMARY_SLOT] = true,
+    [u1.SIDEARM_SLOT] = true,
+    [u1.KNIFE_SLOT] = true
+};
+
+function u3.limiter(p5: number) -- Line: 29
+    -- upvalues: u2 (copy)
+    return u2.new(6, 6, p5);
+end;
+
+function u3.canPredict(p6: any, p7: number) -- Line: 34
+    -- upvalues: u4 (copy), u1 (copy)
+    if u4[p7] and (p6.equippedSlot ~= p7 and p6.equippedSlot ~= nil) then
+        return p7 == u1.KNIFE_SLOT and true or p6.slots[p7] ~= nil;
+    end;
+
+    return false;
+end;
+
+function u3.apply(p8: any, p9: number, p10: number) -- Line: 43
+    p8.equippedSlot = p9;
+    p8.canFireAt = (1 / 0);
+    p8.reloadingUntil = 0;
+    p8.reloadDuration = 0;
+
+    return {
+        slot = p9,
+        at = p10,
+        seed = p8.seed
+    };
+end;
+
+function u3.reconcile(p11: table, p12: any, p13: number) -- Line: 53
+    -- upvalues: u3 (copy)
+    return p12.seed == p11.seed and (p12.equippedSlot == p11.slot and "confirmed" or (p13 - p11.at < u3.TIMEOUT and "stale" or "expired")) or "expired";
+end;
+
+function u3.overlay(p14: any, p15: table) -- Line: 67
+    p14.equippedSlot = p15.slot;
+    p14.canFireAt = (1 / 0);
+    p14.reloadingUntil = 0;
+    p14.reloadDuration = 0;
+end;
+
+function u3.expired(p16: table, p17: number) -- Line: 74
+    -- upvalues: u3 (copy)
+    return p17 - p16.at >= u3.TIMEOUT;
+end;
+
+function u3.confirmedAction(p18: any, p19: number, p20: number) -- Line: 80
+    return p18 ~= nil and (p18.kind == "Equip" and (p19 > p20 and p19 > p18.startedAt)) and {
+        kind = "Equip",
+        startedAt = p18.startedAt,
+        endsAt = p19
+    } or p18;
+end;
+
+return u3;
+===END UGCDump/Shared.Logic.EquipPrediction.lua===
+===FILE UGCDump/Shared.Logic.HeldItem.lua 1292===
+-- Decompiled with Potassium's decompiler.
+
+local v1 = {};
+local u2 = {
+    Sword = "sword",
+    Pickaxe = "pickaxe",
+    Axe = "axe"
+};
+local u3 = {
+    Shears = true,
+    TNT = true,
+    Fireball = true,
+    Telepearl = true
+};
+
+function v1.key(p4: any, p5: table) -- Line: 16
+    -- upvalues: u2 (copy), u3 (copy)
+    if type(p4) ~= "string" then
+        return nil;
+    end;
+
+    local v6 = u2[p4];
+
+    if v6 then
+        return `{p4}:{p5[v6]}`;
+    end;
+
+    if u3[p4] then
+        return p4;
+    end;
+
+    if string.sub(p4, 1, 6) == "Block:" then
+        return p4;
+    end;
+
+    return nil;
+end;
+
+function v1.parse(p7) -- Line: 31
+    -- upvalues: u3 (copy), u2 (copy)
+    if type(p7) ~= "string" then
+        return nil;
+    end;
+
+    if u3[p7] then
+        return {
+            kind = p7
+        };
+    end;
+
+    local string_match_ret, v8 = string.match(p7, "^(%a+):(.+)$");
+
+    if not (string_match_ret and v8) then
+        return nil;
+    end;
+
+    if not u2[string_match_ret] then
+        return string_match_ret == "Block" and {
+            kind = "Block",
+            ref = v8
+        } or nil;
+    end;
+
+    local v9 = tonumber(v8);
+
+    return v9 and v9 == math.floor(v9) and {
+        kind = string_match_ret,
+        tier = v9
+    } or nil;
+end;
+
+return table.freeze(v1);
+===END UGCDump/Shared.Logic.HeldItem.lua===
+===FILE UGCDump/Shared.Logic.TriggerRule.lua 853===
+-- Decompiled with Potassium's decompiler.
+
+local u1 = require("../Config/WeaponConfig");
+
+return {
+    classify = function(p2: any, p3: number?, p4: boolean) -- Line: 13, Name: classify
+        -- upvalues: u1 (copy)
+        if p4 then
+            return "AbilityItem";
+        end;
+
+        if p3 == u1.KNIFE_SLOT then
+            return "Knife";
+        end;
+
+        if p2 == nil then
+            return "None";
+        end;
+
+        if p2.altFire then
+            return "AltFireGun";
+        end;
+
+        local ads = p2.ads;
+
+        return ads and (ads.scope and "ScopedGun" or "ZoomGun") or "PlainGun";
+    end,
+
+    resolve = function(p5: string, p6: string, p7: boolean) -- Line: 33, Name: resolve
+        return p5 == "ZoomGun" and (p6 == "Focus" ~= p7 and "Focus" or "Secondary") or (p5 == "PlainGun" and "Focus" or "Secondary");
+    end
+};
+===END UGCDump/Shared.Logic.TriggerRule.lua===
+===FILE UGCDump/Shared.Logic.WeaponModifiers.lua 4199===
+-- Decompiled with Potassium's decompiler.
+
+local v1 = require("../Config/Agents/Ruina");
+local v2 = require("../Config/Agents/Nihong");
+require("../Config/WeaponConfig");
+local EMPRESS = v1.EMPRESS;
+local fireRateScale = v2.CONCUSS.fireRateScale;
+
+local function cache() -- Line: 16
+    return setmetatable({}, {
+        __mode = "k"
+    });
+end;
+
+local u3 = {
+    empress = setmetatable({}, {
+        __mode = "k"
+    }),
+    concussed = setmetatable({}, {
+        __mode = "k"
+    }),
+    both = setmetatable({}, {
+        __mode = "k"
+    })
+};
+local u4 = {};
+
+local function spread(p5) -- Line: 27
+    -- upvalues: EMPRESS (copy)
+    local table_clone_ret = table.clone(p5);
+    table_clone_ret.bloomRecovery = p5.bloomRecovery * EMPRESS.recovery;
+
+    return table_clone_ret;
+end;
+
+local function build(p6: any, p7: boolean, p8: boolean) -- Line: 33
+    -- upvalues: EMPRESS (copy), fireRateScale (copy)
+    local v9 = (not p7 and 1 or EMPRESS.fireRate) * (not p8 and 1 or fireRateScale);
+    local table_clone_ret = table.clone(p6);
+    table_clone_ret.fireRate = p6.fireRate * v9;
+
+    if p7 then
+        table_clone_ret.reloadTime = p6.reloadTime * EMPRESS.reloadTime;
+
+        if p6.singleReload then
+            table_clone_ret.singleReload = {
+                introTime = p6.singleReload.introTime * EMPRESS.reloadTime,
+                loadTime = p6.singleReload.loadTime * EMPRESS.reloadTime,
+                shellTime = p6.singleReload.shellTime * EMPRESS.reloadTime
+            };
+        end;
+
+        table_clone_ret.equipTime = p6.equipTime * EMPRESS.equipTime;
+
+        if p6.fastEquip then
+            table_clone_ret.fastEquip = {
+                anim = p6.fastEquip.anim * EMPRESS.equipTime,
+                ready = p6.fastEquip.ready * EMPRESS.equipTime
+            };
+        end;
+
+        if p6.instantEquipTime then
+            table_clone_ret.instantEquipTime = p6.instantEquipTime * EMPRESS.equipTime;
+        end;
+
+        local spread2 = p6.spread;
+        local table_clone_ret2 = table.clone(spread2);
+        table_clone_ret2.bloomRecovery = spread2.bloomRecovery * EMPRESS.recovery;
+        table_clone_ret.spread = table_clone_ret2;
+    end;
+
+    if p6.ads then
+        local table_clone_ret2 = table.clone(p6.ads);
+        table_clone_ret2.fireRate = p6.ads.fireRate * v9;
+
+        if p7 and p6.ads.spread then
+            local spread2 = p6.ads.spread;
+            local table_clone_ret3 = table.clone(spread2);
+            table_clone_ret3.bloomRecovery = spread2.bloomRecovery * EMPRESS.recovery;
+            table_clone_ret2.spread = table_clone_ret3;
+        end;
+
+        table_clone_ret.ads = table_clone_ret2;
+    end;
+
+    if p6.altFire then
+        local table_clone_ret2 = table.clone(p6.altFire);
+        table_clone_ret2.fireRate = p6.altFire.fireRate * v9;
+
+        if p7 then
+            local spread2 = p6.altFire.spread;
+            local table_clone_ret3 = table.clone(spread2);
+            table_clone_ret3.bloomRecovery = spread2.bloomRecovery * EMPRESS.recovery;
+            table_clone_ret2.spread = table_clone_ret3;
+        end;
+
+        table_clone_ret.altFire = table_clone_ret2;
+    end;
+
+    return table_clone_ret;
+end;
+
+function u4.effective(p10: any, p11: boolean?, p12: boolean?) -- Line: 77
+    -- upvalues: u3 (copy), build (copy)
+    local v13 = p11 == true;
+    local v14 = p12 == true;
+
+    if not (v13 or v14) then
+        return p10;
+    end;
+
+    local v15;
+
+    if v13 and v14 then
+        v15 = u3.both;
+    elseif v13 then
+        v15 = u3.empress;
+    else
+        v15 = u3.concussed;
+    end;
+
+    local v16 = v15[p10];
+
+    if v16 then
+        return v16;
+    end;
+
+    local v17 = build(p10, v13, v14);
+    v15[p10] = v17;
+
+    return v17;
+end;
+
+function u4.forCharacter(p18, p19) -- Line: 98
+    -- upvalues: u4 (copy)
+    if p19 == nil then
+        return p18;
+    end;
+
+    local Attribute = p19:GetAttribute("ConcussScale");
+    local effective = u4.effective;
+    local v20 = p19:GetAttribute("EmpressActive") == true;
+    local v21;
+
+    if type(Attribute) == "number" then
+        v21 = Attribute > 0;
+    else
+        v21 = false;
+    end;
+
+    return effective(p18, v20, v21);
+end;
+
+return table.freeze(u4);
+===END UGCDump/Shared.Logic.WeaponModifiers.lua===
+===FILE UGCDump/Shared.Config.WeaponConfig.lua 12832===
+-- Decompiled with Potassium's decompiler.
+
+local v1 = require("./Agents/Nihong");
+local u2 = require("./WeaponPak");
+local v3 = {
+    walk = 3.2,
+    run = 6.2,
+    air = 10.2,
+    bloomPerShot = 0.3,
+    bloomMax = 2.5,
+    bloomRecovery = 6,
+    bloomStart = 7
+};
+local v4 = {
+    Classic = {
+        category = "Sidearm",
+        color = { 170, 170, 170 },
+        spread = {
+            bloomRecovery = 6
+        },
+        altFire = {
+            pellets = 3,
+            fireRate = 2.22,
+            ammoCost = 3,
+            spread = {
+                base = 1.9,
+                walk = 0,
+                run = 0,
+                air = 0,
+                bloomPerShot = 5.2,
+                bloomMax = 15.5,
+                bloomRecovery = 20,
+                burstReset = 0.6
+            }
+        }
+    },
+    Revolver = {
+        category = "Sidearm",
+        color = { 196, 156, 92 },
+        spread = {
+            bloomRecovery = 4
+        }
+    },
+    Ghost = {
+        category = "Sidearm",
+        color = { 150, 160, 170 },
+        spread = {
+            bloomRecovery = 6
+        }
+    },
+    Shorty = {
+        category = "Sidearm",
+        color = { 150, 120, 90 }
+    },
+    Frenzy = {
+        category = "Sidearm",
+        color = { 200, 170, 90 },
+        spread = {
+            walk = 1,
+            air = 2.5,
+            bloomRecovery = 6
+        }
+    },
+    Bandit = {
+        category = "Sidearm",
+        color = { 160, 150, 120 },
+        spread = {
+            bloomRecovery = 6
+        }
+    },
+    SilentSMG = {
+        category = "SMG",
+        color = { 90, 110, 140 },
+        spread = {
+            walk = 1.4,
+            run = 3,
+            air = 10.5,
+            bloomPerShot = 0.3,
+            bloomMax = 3,
+            bloomRecovery = 8,
+            bloomStart = 3
+        },
+        recoil = {
+            plateau = 4,
+            sway = 1,
+            period = 8,
+            wander = 0.22,
+            climb = { 0, 0.9, 1.9, 2.9 },
+            lean = { 0, 0.04, 0.08, 0.12 }
+        }
+    },
+    Stinger = {
+        category = "SMG",
+        color = { 120, 130, 150 },
+        spread = {
+            walk = 1.4,
+            air = 10.5,
+            bloomRecovery = 8
+        }
+    },
+    Scattergun = {
+        category = "Shotgun",
+        color = { 150, 90, 60 }
+    },
+    Bucky = {
+        category = "Shotgun",
+        color = { 140, 100, 70 }
+    },
+    Ranger = {
+        category = "Rifle",
+        color = { 120, 120, 150 },
+        spread = {
+            walk = 3.1,
+            run = 6.1,
+            air = 10,
+            bloomPerShot = 0.2,
+            bloomMax = 1.5,
+            bloomRecovery = 6,
+            bloomStart = 7,
+            burstReset = 0.4
+        },
+        recoil = {
+            plateau = 3,
+            sway = 0.8,
+            period = 6,
+            wander = 0.12,
+            climb = { 0, 0.45, 1, 1.6, 2.2, 2.75 },
+            lean = { 0, 0.03, 0.06, 0.09, 0.12, 0.15 }
+        }
+    },
+    AK = {
+        category = "Rifle",
+        pitchFollow = 0.75,
+        recoveryCurve = { { 0, 0.375 }, { 7, 0.675 } },
+        color = { 70, 190, 160 },
+        spread = {
+            walk = 3.25,
+            run = 6.25,
+            air = 10.25,
+            bloomPerShot = 0.4,
+            bloomMax = 3,
+            bloomRecovery = 6,
+            bloomStart = 7
+        },
+        recoil = {
+            plateau = 6.25,
+            sway = 1.2,
+            period = 6,
+            wander = 0.33,
+            climb = { 0, 0.4, 0.8, 1.7, 2.9, 4.2 },
+            lean = { 0, 0.04, 0.09, 0.14, 0.19, 0.24 }
+        }
+    },
+    Phantom = {
+        category = "Rifle",
+        pitchFollow = 0.75,
+        color = { 110, 120, 130 },
+        spread = v3,
+        recoil = {
+            plateau = 5.6,
+            sway = 1.08,
+            period = 6,
+            wander = 0.297,
+            climb = { 0, 0.3, 0.7, 1.5, 2.6, 3.8 },
+            lean = { 0, 0.03, 0.07, 0.11, 0.15, 0.19 }
+        }
+    },
+    Bulldog = {
+        category = "Rifle",
+        color = { 130, 130, 120 },
+        spread = {
+            bloomRecovery = 6
+        }
+    },
+    Warden = {
+        category = "Rifle",
+        scope = true,
+        color = { 125, 135, 125 },
+        spread = v3
+    },
+    Harpoon = {
+        category = "Sniper",
+        reserve = 10,
+        scope = true,
+        color = { 60, 70, 90 }
+    },
+    Marshal = {
+        category = "Sniper",
+        scope = true,
+        color = { 170, 140, 90 }
+    },
+    Outlaw = {
+        category = "Sniper",
+        reserve = 10,
+        scope = true,
+        color = { 110, 100, 90 }
+    },
+    Anvil = {
+        category = "LMG",
+        color = { 100, 100, 100 },
+        spread = {
+            walk = 2,
+            run = 6,
+            air = 8,
+            bloomPerShot = 0.3,
+            bloomMax = 4,
+            bloomRecovery = 5
+        },
+        recoil = {
+            plateau = 5.1,
+            sway = 1.5,
+            period = 10,
+            climb = { 0, 0.6, 1.35, 2.1, 2.85, 3.6, 4.2, 4.8 }
+        }
+    },
+    Ares = {
+        category = "LMG",
+        color = { 105, 105, 95 },
+        spread = {
+            walk = 2,
+            run = 6,
+            air = 8,
+            bloomPerShot = 0.3,
+            bloomMax = 4,
+            bloomRecovery = 5
+        },
+        recoil = {
+            plateau = 4.2,
+            sway = 1.2,
+            period = 10,
+            climb = { 0, 0.45, 1.05, 1.65, 2.25, 2.85, 3.45, 3.9 }
+        }
+    }
+};
+
+local function curveOrNil(p5) -- Line: 286
+    if p5 and #p5 > 0 then
+        return p5;
+    end;
+
+    return nil;
+end;
+
+local function buildSpread(p6: any, p7: table) -- Line: 290
+    local v8 = {
+        base = 0,
+        walk = 0,
+        run = 0,
+        air = 0,
+        bloomPerShot = 0,
+        bloomMax = 0,
+        bloomRecovery = 0
+    };
+
+    for i, v in p7.spread or {} do
+        v8[i] = v;
+    end;
+
+    for i, v in p6.spread do
+        v8[i] = v;
+    end;
+
+    if v8.bloomRecovery == 0 and v8.bloomMax > 0 then
+        v8.bloomRecovery = 6;
+    end;
+
+    return v8;
+end;
+
+local function withPitchFollow(p9: table?, p10: number?) -- Line: 312
+    if not (p9 and p10) then
+        return p9;
+    end;
+
+    local table_clone_ret = table.clone(p9);
+    table_clone_ret.pitchFollow = p10;
+
+    return table_clone_ret;
+end;
+
+local function build(p11: string, p12: table) -- Line: 321
+    -- upvalues: u2 (copy), buildSpread (copy)
+    local v13 = u2[p11];
+    local v14 = buildSpread(v13, p12);
+    local recoil = p12.recoil;
+
+    if v13.recoil then
+        recoil = {
+            plateau = 0,
+            sway = 0,
+            period = 1,
+            climb = { 0 }
+        };
+        local pitch = v13.recoil.pitch;
+
+        if not pitch or #pitch <= 0 then
+            pitch = nil;
+        end;
+
+        recoil.pitchCurve = pitch;
+        local yaw = v13.recoil.yaw;
+
+        if not yaw or #yaw <= 0 then
+            yaw = nil;
+        end;
+
+        recoil.yawCurve = yaw;
+    end;
+
+    local v15;
+
+    if v13.ads then
+        local table_clone_ret = table.clone(v14);
+
+        for i, v in v13.ads.spread or {} do
+            table_clone_ret[i] = v;
+        end;
+
+        v15 = {
+            zoom = v13.ads.zoom,
+            fireRate = v13.ads.fireRate,
+            runSpeed = v13.ads.runSpeed,
+            scope = p12.scope and true or nil,
+            spread = table_clone_ret,
+            burst = v13.ads.burst
+        };
+    else
+        v15 = nil;
+    end;
+
+    local v16 = {
+        id = p11,
+        category = p12.category,
+        slot = p12.category == "Sidearm" and 2 or 1,
+        cost = v13.cost,
+        fireMode = v13.fireMode,
+        fireRate = v13.fireRate,
+        runSpeed = v13.runSpeed,
+        magazine = v13.magazine,
+        reserve = v13.reserve or (p12.reserve or 0),
+        reloadTime = v13.reloadTime,
+        singleReload = v13.singleReload,
+        equipTime = v13.equipTime,
+        pellets = v13.pellets,
+        damage = v13.damage,
+        falloff = v13.falloff,
+        penetration = v13.penetration,
+        spread = v14,
+        recoil = recoil,
+        altFire = p12.altFire,
+        color = p12.color,
+        ads = v15
+    };
+    local camera = v13.camera;
+    local pitchFollow = p12.pitchFollow;
+
+    if camera and pitchFollow then
+        camera = table.clone(camera);
+        camera.pitchFollow = pitchFollow;
+    end;
+
+    v16.camera = camera;
+    v16.recoveryCurve = p12.recoveryCurve;
+
+    return v16;
+end;
+
+local v17 = {
+    AK = { 0.8333333, 0.6, 0.2 },
+    Anvil = { 1.5, 0.75, 0.25 },
+    Ares = { 1, 0.75, 0.25 },
+    Bandit = { 0.6666667, 0.45, 0.15 },
+    Bucky = { 0.8333333, 0.6, 0.2 },
+    Bulldog = { 1.3666667, 0.6, 0.2 },
+    Classic = { 0.75, 0.45, 0.15 },
+    Frenzy = { 0.8333333, 0.45, 0.15 },
+    Ghost = { 0.6666667, 0.45, 0.15 },
+    Harpoon = { 1.3333334, 0.9, 0.5 },
+    Marshal = { 1.2333333, 0.6, 0.2 },
+    Outlaw = { 1.2333333, 0.6, 0.2 },
+    Phantom = { 1.0833334, 0.6, 0.2 },
+    Ranger = { 1.3666667, 0.6, 0.2 },
+    Revolver = { 0.75, 0.6, 0.2 },
+    Scattergun = { 0.8333333, 0.6, 0.2 },
+    Shorty = { 0.8333333, 0.45, 0.15 },
+    SilentSMG = { 0.8333333, 0.45, 0.15 },
+    Stinger = { 0.8333333, 0.45, 0.15 },
+    Warden = { 0.8333333, 0.6, 0.2 }
+};
+local u18 = {};
+
+for i, v in v4 do
+    local v19 = build(i, v);
+    local v20 = v17[i];
+
+    if v20 then
+        v19.fastEquip = {
+            anim = v20[1],
+            ready = v20[2]
+        };
+        v19.instantEquipTime = v20[3];
+    end;
+
+    u18[i] = v19;
+end;
+
+local u21 = {};
+
+for i in u18 do
+    table.insert(u21, i);
+end;
+
+table.sort(u21);
+local v22 = {
+    id = "Bladestorm",
+    category = "Ultimate",
+    slot = 5,
+    cost = 0,
+    fireMode = "Auto",
+    fireRate = 5.988023952095808,
+    runSpeed = 1,
+    magazine = 5,
+    reserve = 0,
+    reloadTime = 0,
+    equipTime = 0.5,
+    instantEquipTime = 0.1,
+    pellets = 1,
+    penetration = "None",
+    recoil = nil,
+    fastEquip = {
+        anim = 0.5,
+        ready = 0.15
+    },
+    damage = {
+        Head = 150,
+        Body = 50,
+        Legs = 42.5
+    },
+    falloff = {},
+    spread = {
+        base = 0,
+        walk = 0,
+        run = 0,
+        air = 0,
+        bloomPerShot = 0,
+        bloomMax = 0,
+        bloomRecovery = 0
+    },
+    color = { 190, 220, 235 }
+};
+local OVERDRIVE = v1.OVERDRIVE;
+local v23 = {
+    id = "OverdriveBeam",
+    category = "Ultimate",
+    slot = 5,
+    cost = 0,
+    fireMode = "Auto",
+    runSpeed = 1,
+    reserve = 0,
+    reloadTime = 0,
+    equipTime = 0,
+    instantEquipTime = 0.1,
+    pellets = 1,
+    penetration = "None",
+    recoil = nil,
+    fireRate = 1 / OVERDRIVE.tick,
+    magazine = OVERDRIVE.ammo,
+    fastEquip = {
+        anim = 0.3,
+        ready = 0.3
+    },
+    damage = {
+        Head = OVERDRIVE.bodyDamage * OVERDRIVE.headScale,
+        Body = OVERDRIVE.bodyDamage,
+        Legs = OVERDRIVE.bodyDamage * OVERDRIVE.legScale
+    },
+    falloff = {},
+    linearFalloff = {
+        near = OVERDRIVE.nearRange,
+        far = OVERDRIVE.farRange,
+        nearBody = OVERDRIVE.bodyDamage,
+        farBody = OVERDRIVE.farDamage
+    },
+    spread = {
+        base = 0,
+        walk = 0,
+        run = 0,
+        air = 0,
+        bloomPerShot = 0,
+        bloomMax = 0,
+        bloomRecovery = 0
+    },
+    color = { 90, 200, 255 }
+};
+local u24 = {
+    [v22.id] = v22,
+    [v23.id] = v23
+};
+local u27 = {
+    PRIMARY_SLOT = 1,
+    SIDEARM_SLOT = 2,
+    DEFAULT_SIDEARM = "Classic",
+    KNIFE_SLOT = 3,
+    KNIFE = "Knife",
+    EMPTY_SLOT = 0,
+    KNIFE_EQUIP_TIME = 0.6,
+    BLADESTORM = "Bladestorm",
+    BLADESTORM_SLOT = 5,
+    OVERDRIVE_BEAM = "OverdriveBeam",
+
+    get = function(p25: string) -- Line: 499, Name: get
+        -- upvalues: u18 (copy), u24 (copy)
+        return u18[p25] or u24[p25];
+    end,
+
+    fastEquip = function(p26: table?) -- Line: 505, Name: fastEquip
+        if not p26 then
+            return 0.75, 0.3;
+        end;
+
+        local fastEquip = p26.fastEquip;
+
+        if fastEquip then
+            return fastEquip.anim, fastEquip.ready;
+        end;
+
+        return p26.equipTime, p26.equipTime;
+    end
+};
+
+function u27.equip(p28: table?, p29: string) -- Line: 517
+    -- upvalues: u27 (copy)
+    if p29 == "Fast" then
+        return u27.fastEquip(p28);
+    end;
+
+    if p29 == "Instant" then
+        local v30 = not p28 and 0 or (p28.instantEquipTime or p28.equipTime);
+
+        return v30, v30;
+    end;
+
+    local v31;
+
+    if p28 then
+        v31 = p28.equipTime;
+    else
+        v31 = u27.KNIFE_EQUIP_TIME;
+    end;
+
+    return v31, v31;
+end;
+
+function u27.maxFireRate(p32: table) -- Line: 529
+    local ads = p32.ads;
+
+    if ads then
+        return math.max(p32.fireRate, ads.fireRate);
+    end;
+
+    return p32.fireRate;
+end;
+
+function u27.ids() -- Line: 534
+    -- upvalues: u21 (copy)
+    return table.clone(u21);
+end;
+
+return table.freeze(u27);
+===END UGCDump/Shared.Config.WeaponConfig.lua===

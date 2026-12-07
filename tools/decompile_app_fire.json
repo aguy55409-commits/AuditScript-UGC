@@ -1,0 +1,4 @@
+{
+  "pid": "22196",
+  "source": "print(\"[app] PlaceId\", game.PlaceId)\nlocal RS = game.ReplicatedStorage\nlocal rem = RS:FindFirstChild(\"Remotes\")\nprint(\"[app] Remotes children\")\nif rem then for _,c in ipairs(rem:GetChildren()) do print(\" \",c.Name,c.ClassName) end else print(\" none\") end\nlocal ok, fire = pcall(function() return require(RS.Shared.Net).event(\"Fire\") end)\nprint(\"[app] Net.event Fire\", ok, fire and fire:GetFullName())\nlocal app = game.Players.LocalPlayer.PlayerScripts.TacticalUI.App\nlocal s = decompile(app)\nprint(\"[app] bytes\", #s)\nfor line in s:gmatch(\"[^\\n]+\") do\n  local l = line:lower()\n  if l:find(\"fireserver\") or l:find(\"aimdir\") or l:find(\"weaponid\") or l:find(\"predictshot\") or l:find(\"shotdirection\") then\n    print(line)\n  end\nend\n"
+}

@@ -1,0 +1,4 @@
+{
+  "pid": "22196",
+  "source": "local read = readfile\nlocal Http = game:GetService(\"HttpService\")\nlocal ok, body = pcall(function() return read(\"UGCDump/firepath/index.json\") end)\nif not ok then print(\"no index\") return end\nlocal index = Http:JSONDecode(body)\nfor _, e in ipairs(index) do\n  if e.score >= 6 then\n    local src = read(\"UGCDump/firepath/\" .. e.file)\n    print(\"===FILE \"..e.path..\" score=\"..e.score..\"===\")\n    print(src:sub(1,12000))\n    print(\"===END===\")\n  end\nend\n"
+}

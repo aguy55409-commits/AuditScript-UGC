@@ -1,0 +1,347 @@
+===END UGCDump/Shared.Config.WeaponConfig.lua===
+[cw] Players.prollyasmurfbud.PlayerScripts.TacticalUI.GunGameHud 33156
+[cw] Players.prollyasmurfbud.PlayerScripts.TacticalUI.weapon-art 1424
+[cw] ReplicatedStorage.Shared.Logic.ClientWeaponState 8371
+[cw] ReplicatedStorage.Shared.Logic.EnchantCombatRules 1216
+[cw] ReplicatedStorage.Shared.Logic.FloorGun 997
+[cw] ReplicatedStorage.Shared.Logic.GunGameRules 4084
+[cw] ReplicatedStorage.Shared.Logic.GunHold 3023
+[cw] ReplicatedStorage.Shared.Logic.WeaponModifiers 4199
+[cw] ReplicatedStorage.Shared.Logic.WeaponPresentation 1098
+[cw] ReplicatedStorage.Shared.Logic.WeaponStats 1476
+[cw] ReplicatedStorage.Shared.Logic.WeaponSwapRule 3182
+[cw] ReplicatedStorage.Shared.Config.FloorGunConfig 574
+[cw] ReplicatedStorage.Shared.Config.GunBuddies 6071
+[cw] ReplicatedStorage.Shared.Config.GunGameConfig 490
+[cw] ReplicatedStorage.Shared.Config.WeaponConfig 12832
+[cw] ReplicatedStorage.Shared.Config.WeaponPak 23455
+[cw] ReplicatedStorage.Shared.Config.WeaponSoundSplit 1939
+[cw] predictShot in ReplicatedStorage.Shared.Logic.ClientWeaponState
+===FILE UGCDump/Client/ReplicatedStorage_Shared_Logic_ClientWeaponState.lua===
+-- Decompiled with Potassium's decompiler.
+
+local u1 = require("../Config/WeaponConfig");
+local u2 = require("./Spread");
+local u3 = require("./Recoil");
+local u4 = require("./Stability");
+local u5 = require("./MatchRules");
+local u6 = require("./SingleReload");
+local u7 = require("../Config/Agents/Nihong");
+local u8 = require("./SkinChroma");
+local u9 = {};
+
+local function copySlot(p10) -- Line: 53
+    if type(p10) ~= "table" or type(p10.id) ~= "string" then
+        return nil;
+    end;
+
+    local v11 = {
+        id = p10.id,
+        magazine = p10.magazine or 0,
+        reserve = p10.reserve or 0
+    };
+    local v12;
+
+    if type(p10.skinId) == "string" then
+        v12 = p10.skinId;
+    else
+        v12 = nil;
+    end;
+
+    v11.skinId = v12;
+    local v13;
+
+    if type(p10.skinChroma) == "string" then
+        v13 = p10.skinChroma;
+    else
+        v13 = nil;
+    end;
+
+    v11.skinChroma = v13;
+
+    return v11;
+end;
+
+function u9.new() -- Line: 66
+    -- upvalues: u4 (copy)
+    return {
+        equippedSlot = nil,
+        seed = nil,
+        canFireAt = (1 / 0),
+        beamRegenAt = 0,
+        beamOverheatUntil = 0,
+        beamTriggerHeld = false,
+        reloadingUntil = 0,
+        reloadDuration = 0,
+        localSeq = 0,
+        ackSeq = 0,
+        shotIndex = 0,
+        lastShotTime = (-1 / 0),
+        bloom = 0,
+        shotInBurst = 0,
+        nextFireAt = (-1 / 0),
+        slots = {},
+        stability = u4.new(),
+        costs = {}
+    };
+end;
+
+function u9.slotChroma(p14: table?, p15: table?, p16: string?) -- Line: 91
+    -- upvalues: u8 (copy)
+    if p14 and p14.skinId then
+        return u8.fromAttribute(p14.skinChroma);
+    end;
+
+    return u8.selected(p15, p16);
+end;
+
+function u9.equipped(p17: table) -- Line: 98
+    if p17.equippedSlot then
+        return p17.slots[p17.equippedSlot];
+    end;
+
+    return nil;
+end;
+
+function u9.applyServerState(p18: table, p19: any) -- Line: 102
+    -- upvalues: u1 (copy), copySlot (copy), u4 (copy), u9 (copy)
+    local v20 = p19.seed ~= p18.seed;
+    p18.slots = {
+        [u1.PRIMARY_SLOT] = copySlot(p19.primary),
+        [u1.SIDEARM_SLOT] = copySlot(p19.sidearm),
+        [u1.BLADESTORM_SLOT] = copySlot(p19.bladestorm)
+    };
+    p18.equippedSlot = p19.equippedSlot;
+    p18.seed = p19.seed;
+    p18.canFireAt = p19.canFireAt or 0;
+
+    if not v20 then
+        local math_max_ret = math.max(p18.ackSeq, p19.ackSeq or (p19.lastSeq or 0));
+        p18.ackSeq = math_max_ret;
+        local math_max_ret2 = math.max(0, p18.localSeq - math_max_ret);
+
+        if math_max_ret2 <= 0 or p18.reloadingUntil ~= 0 then
+            p18.reloadingUntil = p19.reloadingUntil or 0;
+            p18.reloadDuration = p19.reloadDuration or 0;
+        end;
+
+        local v21 = 0;
+        local v22 = 0;
+
+        for i, v in p18.costs do
+            if i <= math_max_ret then
+                p18.costs[i] = nil;
+            else
+                v21 = v21 + v;
+                v22 = v22 + 1;
+            end;
+        end;
+
+        local v23 = v21 + math.max(0, math_max_ret2 - v22);
+        p18.localSeq = math.max(p18.localSeq, p19.lastSeq or 0);
+        p18.shotIndex = (p19.shotIndex or 0) + math_max_ret2;
+        local v24 = u9.equipped(p18);
+
+        if v24 then
+            v24.magazine = math.max(0, v24.magazine - v23);
+        end;
+
+        if math_max_ret2 == 0 then
+            p18.beamRegenAt = p19.beamRegenAt or 0;
+            p18.beamOverheatUntil = p19.beamOverheatUntil or 0;
+            p18.beamTriggerHeld = p19.beamTriggerHeld == true;
+            p18.lastShotTime = p19.lastShotTime or p18.lastShotTime;
+            p18.bloom = p19.bloom or 0;
+            p18.shotInBurst = p19.shotInBurst or 0;
+            p18.stability = u4.fromSnapshot(p19.stability);
+        end;
+
+        return;
+    end;
+
+    p18.beamRegenAt = p19.beamRegenAt or 0;
+    p18.beamOverheatUntil = p19.beamOverheatUntil or 0;
+    p18.beamTriggerHeld = false;
+    p18.reloadingUntil = p19.reloadingUntil or 0;
+    p18.reloadDuration = p19.reloadDuration or 0;
+    p18.localSeq = p19.lastSeq or 0;
+    p18.ackSeq = p19.ackSeq or (p19.lastSeq or 0);
+    p18.shotIndex = p19.shotIndex or 0;
+    p18.lastShotTime = (-1 / 0);
+    p18.bloom = 0;
+    p18.shotInBurst = 0;
+    p18.nextFireAt = (-1 / 0);
+    p18.stability = u4.new();
+    table.clear(p18.costs);
+end;
+
+function u9.canFire(p25: table, p26: number, p27: string?, p28: number?) -- Line: 163
+    -- upvalues: u9 (copy), u5 (copy), u1 (copy), u6 (copy)
+    local v29 = u9.equipped(p25);
+
+    if not (u5.canShoot(p27) and (v29 ~= nil and v29.magazine >= (p28 or 1))) then
+        return false;
+    end;
+
+    local v30 = u1.get(v29.id);
+
+    if v29.id == u1.OVERDRIVE_BEAM and p26 < p25.beamOverheatUntil then
+        return false;
+    end;
+
+    local v31;
+
+    if p25.reloadingUntil <= p26 then
+        v31 = true;
+    else
+        local v32;
+
+        if v30 then
+            v32 = v30.singleReload;
+        else
+            v32 = nil;
+        end;
+
+        v31 = u6.canInterruptFire(v32, v29.magazine, p28);
+    end;
+
+    if p25.canFireAt <= p26 then
+        if v31 then
+            v31 = p25.nextFireAt <= p26;
+        end;
+    else
+        v31 = false;
+    end;
+
+    return v31;
+end;
+
+function u9.wantsShot(p33: string, p34: boolean, p35: boolean) -- Line: 177
+    if p33 == "Auto" then
+        return p34;
+    end;
+
+    return p35;
+end;
+
+function u9.canReload(p36: table, p37: number) -- Line: 181
+    -- upvalues: u9 (copy), u1 (copy)
+    local v38 = u9.equipped(p36);
+
+    if not (v38 and (v38.id ~= u1.BLADESTORM and (p36.equippedSlot ~= u1.KNIFE_SLOT and p36.equippedSlot ~= u1.BLADESTORM_SLOT))) then
+        return false;
+    end;
+
+    local v39 = u1.get(v38.id);
+
+    if not v39 then
+        return false;
+    end;
+
+    local v40;
+
+    if p36.reloadingUntil <= p37 and v38.magazine < v39.magazine then
+        v40 = v38.reserve > 0;
+    else
+        v40 = false;
+    end;
+
+    return v40;
+end;
+
+function u9.shouldAutoReload(p41: table, p42: number) -- Line: 198
+    -- upvalues: u9 (copy)
+    local v43 = u9.equipped(p41);
+
+    if v43 and v43.magazine <= 0 then
+        return u9.canReload(p41, p42);
+    end;
+
+    return false;
+end;
+
+function u9.predictShot(p44: table, p45: number, p46: boolean?, p47: any, p48: boolean?) -- Line: 208
+    -- upvalues: u9 (copy), u1 (copy), u2 (copy), u3 (copy), u4 (copy), u7 (copy)
+    local v49 = u9.equipped(p44);
+    local v50 = p47 or u1.get(v49.id);
+    local v51;
+
+    if p46 then
+        v51 = v50.altFire;
+    else
+        v51 = nil;
+    end;
+
+    local v52 = u2.statsFor(v50, v51, p48);
+    local v53 = not v51 and 1 or v51.ammoCost;
+    local v54;
+
+    if v51 then
+        v54 = v51.fireRate;
+    elseif p48 and v50.ads then
+        v54 = v50.ads.fireRate;
+    else
+        v54 = v50.fireRate;
+    end;
+
+    local v55 = 1 / v54;
+    local v56 = p45 - p44.lastShotTime;
+    p44.shotInBurst = u3.nextShotInBurst(p44.shotInBurst, v56, v52.burstReset);
+    local v57, v58 = u2.shotBloom(v52, u2.bloomAt(v52, p44.bloom, v56), p44.shotInBurst);
+    p44.bloom = v58;
+    p44.localSeq = p44.localSeq + 1;
+    p44.shotIndex = p44.shotIndex + 1;
+    local v59, v60 = u4.fire(p44.stability, p45, v55, p44.shotIndex, v50.recoveryCurve);
+    p44.stability = v60;
+    p44.lastShotTime = p45;
+    v49.magazine = v49.magazine - v53;
+
+    if v49.id == u1.OVERDRIVE_BEAM then
+        local OVERDRIVE = u7.OVERDRIVE;
+        p44.beamTriggerHeld = true;
+        p44.beamRegenAt = p45 + OVERDRIVE.ammoRegenDelay;
+
+        if v49.magazine < 1 then
+            p44.beamOverheatUntil = p45 + OVERDRIVE.overheat;
+            p44.beamTriggerHeld = false;
+        end;
+    end;
+
+    if p45 < p44.reloadingUntil then
+        p44.reloadingUntil = 0;
+        p44.reloadDuration = 0;
+    end;
+
+    p44.costs[p44.localSeq] = v53;
+    p44.nextFireAt = math.max(p44.nextFireAt + v55, p45 + v55 * 0.9);
+
+    return {
+        seq = p44.localSeq,
+        shotIndex = p44.shotIndex,
+        shotInBurst = p44.shotInBurst,
+        bloom = v57,
+        shotTime = p45,
+        ammoCost = v53,
+        stability = v59,
+        burstStart = v60.burstStart,
+        after = v60
+    };
+end;
+
+function u9.releaseBeam(p61: table, p62: number) -- Line: 261
+    -- upvalues: u7 (copy)
+    if p61.beamTriggerHeld then
+        p61.beamRegenAt = p62 + u7.OVERDRIVE.ammoRegenDelay;
+    end;
+
+    p61.beamTriggerHeld = false;
+end;
+
+return table.freeze(u9);
+===END===
+[cw] combat-net Players.prollyasmurfbud.PlayerScripts.Client.Controllers.BuddyView 7145
+[cw] combat-net Players.prollyasmurfbud.PlayerScripts.Client.Controllers.InputDevice 5661
+[cw] combat-net Players.prollyasmurfbud.PlayerScripts.Client.Controllers.Settings 7478
+[cw] combat-net Players.prollyasmurfbud.PlayerScripts.Client.Controllers.SkinState 1848
+[cw] combat-net Players.prollyasmurfbud.PlayerScripts.Client.Controllers.SprayController 14436
+[cw] combat-net ReplicatedStorage.Packages._Index.parihsz_chrono@2.2.0.chrono.Client.Sender 6888

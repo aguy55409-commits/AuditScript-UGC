@@ -1,0 +1,3 @@
+{
+  "source": "local read = readfile\nlocal index = game:GetService(\"HttpService\"):JSONDecode(read(\"UGCDump/index.json\"))\nfor _, e in ipairs(index.modules) do\n  local body = read(e.path)\n  if body and body:find(\"totalError\") then print(e.rel) end\nend\n"
+}

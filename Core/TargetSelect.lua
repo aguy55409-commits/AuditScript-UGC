@@ -82,10 +82,10 @@ function TargetSelect.pickBest(app, opts)
     if not cfg then
         return nil, nil, nil
     end
-    local fovDeg = opts.fovDeg or cfg.silentAimFov or cfg.aimbotFov or 90
+    local fovDeg = opts.fovDeg or cfg.aimbotFov or 90
     local visibleOnly = opts.visibleOnly
     if visibleOnly == nil then
-        visibleOnly = cfg.silentVisibleOnly == true or cfg.aimVisibleOnly == true
+        visibleOnly = cfg.aimVisibleOnly == true
     end
     local useCameraRay = opts.useCameraRay == true
     local aimPartName = opts.aimPart or cfg.aimPart or "Head"

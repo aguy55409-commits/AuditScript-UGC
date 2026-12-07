@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.30.1"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.31.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -66,7 +66,8 @@ local AuditEsp = import("Features/AuditEsp.lua")
 local OffScreen = import("Features/OffScreen.lua")
 local RecoilPull = import("Features/RecoilPull.lua")
 local AimCombat = import("Features/AimCombat.lua")
-local SilentAim = import("Features/SilentAim.lua")
+local NoSpreadHook = import("Core/NoSpreadHook.lua")
+local NoSpread = import("Features/NoSpread.lua")
 local Triggerbot = import("Features/Triggerbot.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
 local Chams = import("Features/Chams.lua")
@@ -122,6 +123,7 @@ local state = {
     aimPredict = AimPredict,
     virtualInput = VirtualInput,
     materialPresets = MaterialPresets,
+    noSpreadHook = NoSpreadHook,
 }
 
 if not Config.movement then
@@ -142,7 +144,7 @@ state.aimCombat = AimCombat.new(state)
 state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.recoilPull = RecoilPull.new(state)
-state.silentAim = SilentAim.new(state)
+state.noSpreadFeat = NoSpread.new(state)
 state.triggerbot = Triggerbot.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
@@ -238,10 +240,10 @@ local function applyFeatures()
     else
         state.recoilPull:stop()
     end
-    if a and a.silentAim then
-        state.silentAim:start()
+    if a and a.noSpread then
+        state.noSpreadFeat:start()
     else
-        state.silentAim:stop()
+        state.noSpreadFeat:stop()
     end
     if a and a.autoReload then
         state.autoReload:start()
@@ -253,7 +255,7 @@ local function applyFeatures()
     else
         state.triggerbot:stop()
     end
-    if a and (a.silentAim or a.recoilPull or a.triggerbot or a.autoReload) then
+    if a and (a.noSpread or a.recoilPull or a.triggerbot or a.autoReload) then
         pcall(PlaceProfile.ensureWeaponHooks)
     end
     if PlaceProfile.syncNetEventHook then
@@ -277,7 +279,7 @@ local function shutdown()
     state.antiAfk:stop()
     state.aimCombat:stop()
     state.recoilPull:stop()
-    state.silentAim:stop()
+    state.noSpreadFeat:stop()
     state.triggerbot:stop()
     state.autoReload:stop()
     if PlaceProfile.dispose then

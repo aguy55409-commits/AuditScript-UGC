@@ -1,0 +1,3 @@
+{
+  "source": "local rs = game:GetService(\"ReplicatedStorage\")\nlocal idx = rs:FindFirstChild(\"Packages\") and rs.Packages:FindFirstChild(\"_Index\")\nif idx then\n  for _, child in ipairs(idx:GetChildren()) do\n    if child.Name:find(\"chrono\") then\n      local sender = child:FindFirstChild(\"chrono\") and child.chrono.Client:FindFirstChild(\"Sender\")\n      if sender then\n        print(\"=== chrono Sender ===\")\n        print(decompile(sender))\n      end\n    end\n  end\nend\n"
+}

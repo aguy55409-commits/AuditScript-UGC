@@ -1,0 +1,3 @@
+{
+  "source": "local audit = getgenv().BetaAudit\nif not audit then print(\"[ah] no BetaAudit\") return end\nlocal pp = audit.placeProfile\nlocal cr = audit.combatRemotes\nprint(\"[ah] predictHooked\", pp and pp._predictHooked)\nprint(\"[ah] fire remote hooked\", cr and cr._fireRestore ~= nil)\nprint(\"[ah] noSpread installed\", audit.noSpreadHook and audit.noSpreadHook._installed)\nlocal NS = require(game.ReplicatedStorage.Shared.Logic.Spread)\nprint(\"[ah] shotBloom hooked\", debug.info(NS.shotBloom, \"s\") ~= \"[C]\" and true or debug.info(NS.shotBloom, \"s\"))\n"
+}

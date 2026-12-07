@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.30.1",
+  "version": "audit-0.31.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -30,7 +30,8 @@
     "Features/AimCombat.lua",
     "Features/OffScreen.lua",
     "Features/RecoilPull.lua",
-    "Features/SilentAim.lua",
+    "Core/NoSpreadHook.lua",
+    "Features/NoSpread.lua",
     "Features/Triggerbot.lua",
     "Features/AutoReload.lua",
     "Features/Movement.lua",

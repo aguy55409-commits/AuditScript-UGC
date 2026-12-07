@@ -1,0 +1,3 @@
+{
+  "source": "local read = readfile or (syn and syn.readfile)\nlocal body = read(\"UGCDump/Shared.Config.WeaponPak.lua\")\nfor line in body:gmatch(\"[^\\n]+\") do\n  if line:lower():find(\"penet\") or line:find(\"Penet\") or line:find(\"wall\") then\n    print(line)\n  end\nend\nprint(\"---\")\nlocal body2 = read(\"UGCDump/Shared.Config.WeaponConfig.lua\")\nfor line in body2:gmatch(\"[^\\n]+\") do\n  if line:lower():find(\"penet\") or line:find(\"range\") and line:find(\"=\") then\n    if line:find(\"penet\") or line:find(\"Penet\") then print(line) end\n  end\nend\n"
+}
