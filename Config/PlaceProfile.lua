@@ -119,7 +119,7 @@ function PlaceProfile.refreshWeaponState()
 end
 
 function PlaceProfile.getWeaponState(forceScan)
-    if weaponStateReady(PlaceProfile._lastWeaponState) then
+    if weaponStateReady(PlaceProfile._lastWeaponState) and not forceScan then
         return PlaceProfile._lastWeaponState
     end
     PlaceProfile._lastWeaponState = nil
@@ -131,11 +131,25 @@ function PlaceProfile.getWeaponState(forceScan)
         return nil
     end
     PlaceProfile._nextWeaponGcScan = now + (forceScan and 0.35 or 2.5)
+    local best, bestScore = nil, -1
+    local scoreFn
+    local audit = getgenv().BetaAudit
+    local nsh = audit and audit.noSpreadHook
+    if nsh and nsh.weaponStateScore then
+        scoreFn = nsh.weaponStateScore
+    end
     for _, v in ipairs(getgc(true)) do
         if weaponStateReady(v) then
-            PlaceProfile._lastWeaponState = v
-            return v
+            local score = scoreFn and scoreFn(v) or 1
+            if score > bestScore then
+                bestScore = score
+                best = v
+            end
         end
+    end
+    if best then
+        PlaceProfile._lastWeaponState = best
+        return best
     end
     return nil
 end
@@ -242,8 +256,10 @@ local function patchOneFirePayload(audit, payload)
     end
     local cfg = audit.config.aim
     local nsh = audit.noSpreadHook
-    if cfg.noSpread == true and nsh and nsh.straightenFirePayload then
-        nsh.straightenFirePayload(payload)
+    if cfg.noSpread == true and nsh and nsh.shouldApplyToPayload and nsh.straightenFirePayload then
+        if nsh.shouldApplyToPayload(payload) then
+            nsh.straightenFirePayload(payload)
+        end
     end
 end
 
