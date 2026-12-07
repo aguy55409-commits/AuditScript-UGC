@@ -19,9 +19,10 @@ return {
         offScreenInset = 36,
         offScreenSize = 12,
         chams = false,
-        chamMaterial = "Highlight",
-        chamFill = 0.55,
-        chamOutline = 0,
+        chamMode = "Smooth",
+        chamMaterial = "ForceField",
+        chamFill = 0.42,
+        chamOutline = 0.15,
         chamThroughWalls = true,
         crosshair = false,
         crosshairSize = 6,
@@ -67,6 +68,14 @@ return {
         thirdPersonDistance = 12,
         shoulderHeight = 1.25,
         elevation = 0.35,
+        fovEnabled = false,
+        fov = 70,
+    },
+    ui = {
+        watermark = true,
+    },
+    player = {
+        antiAfk = false,
     },
     combat = {
         visibleCheck = false,

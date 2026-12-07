@@ -17,18 +17,33 @@ function UI.build(ctx)
     local Library = loadstring(httpGet(LINORIA .. "Library.lua"))()
     local SaveManager = loadstring(httpGet(LINORIA .. "addons/SaveManager.lua"))()
 
+    pcall(function()
+        local root = getgenv().AUDIT_ROOT or "AuditScript"
+        local rf = readfile
+        if rf then
+            local src = rf(root .. "/UI/UITheme.lua")
+            if src and src ~= "" then
+                local UITheme = loadstring(src)()
+                if UITheme and UITheme.apply then
+                    UITheme.apply(Library)
+                end
+            end
+        end
+    end)
+
     local Window = Library:CreateWindow({
-        Title = "Audit · " .. tostring(getgenv().AUDIT_VERSION or "0.1"),
+        Title = "Audit · " .. tostring(getgenv().AUDIT_VERSION or "dev"),
         Center = true,
         AutoShow = true,
-        TabPadding = 8,
-        MenuFadeTime = 0.2,
+        TabPadding = 10,
+        MenuFadeTime = 0.15,
     })
 
     local Tabs = {
+        Combat = Window:AddTab("Combat"),
         Aim = Window:AddTab("Aim"),
-        Movement = Window:AddTab("Movement"),
         Visuals = Window:AddTab("Visuals"),
+        Player = Window:AddTab("Player"),
     }
 
     local AimBox = Tabs.Aim:AddLeftGroupbox("Aimbot")
@@ -64,7 +79,7 @@ function UI.build(ctx)
         Values = { "Head", "Torso", "HumanoidRootPart" },
     })
 
-    local SilentBox = Tabs.Aim:AddLeftGroupbox("Silent aim")
+    local SilentBox = Tabs.Combat:AddLeftGroupbox("Silent aim")
     SilentBox:AddToggle("SilentAim", {
         Text = "Silent aim (server aimDir)",
         Default = state.config.aim.silentAim,
@@ -102,7 +117,7 @@ function UI.build(ctx)
         Rounding = 0,
     })
 
-    local MoveBox = Tabs.Movement:AddLeftGroupbox("HUD & speed")
+    local MoveBox = Tabs.Player:AddLeftGroupbox("Movement")
     MoveBox:AddToggle("SpeedHud", {
         Text = "Speed readout",
         Default = state.config.movement and state.config.movement.speedHud,
@@ -130,7 +145,7 @@ function UI.build(ctx)
         Rounding = 0,
     })
 
-    local CamBox = Tabs.Movement:AddRightGroupbox("Camera")
+    local CamBox = Tabs.Player:AddRightGroupbox("Camera")
     CamBox:AddToggle("ForceThirdPerson", {
         Text = "Third person",
         Default = state.config.camera and state.config.camera.forceThirdPerson,
@@ -151,7 +166,7 @@ function UI.build(ctx)
         Suffix = "%",
     })
 
-    local BacktrackBox = Tabs.Aim:AddRightGroupbox("Backtrack")
+    local BacktrackBox = Tabs.Combat:AddRightGroupbox("Backtrack")
     BacktrackBox:AddToggle("Backtrack", {
         Text = "Backtrack ghost (green)",
         Default = state.config.aim.backtrack == true,
@@ -168,7 +183,7 @@ function UI.build(ctx)
         Default = state.config.aim.backtrackAim ~= false,
     })
 
-    local TriggerBox = Tabs.Aim:AddRightGroupbox("Triggerbot")
+    local TriggerBox = Tabs.Combat:AddRightGroupbox("Triggerbot")
     TriggerBox:AddToggle("Triggerbot", {
         Text = "Triggerbot (virtual LMB)",
         Default = state.config.aim.triggerbot == true,
@@ -218,19 +233,28 @@ function UI.build(ctx)
         Rounding = 0,
     })
 
-    Tabs.Aim:AddRightGroupbox("Script"):AddButton({
-        Text = "Unload",
-        Func = function()
-            pcall(function()
-                Library:Unload()
-            end)
-            if onUnload then
-                onUnload()
-            end
-        end,
+    local PlayerMisc = Tabs.Player:AddLeftGroupbox("Extras")
+    PlayerMisc:AddToggle("FovEnabled", {
+        Text = "Custom FOV",
+        Default = state.config.camera and state.config.camera.fovEnabled,
+    })
+    PlayerMisc:AddSlider("FovValue", {
+        Text = "FOV",
+        Default = (state.config.camera and state.config.camera.fov) or 70,
+        Min = 40,
+        Max = 120,
+        Rounding = 0,
+    })
+    PlayerMisc:AddToggle("AntiAfk", {
+        Text = "Anti-AFK",
+        Default = state.config.player and state.config.player.antiAfk,
+    })
+    PlayerMisc:AddToggle("Watermark", {
+        Text = "Watermark",
+        Default = state.config.ui and state.config.ui.watermark ~= false,
     })
 
-    local EspBox = Tabs.Visuals:AddLeftGroupbox("ESP")
+    local EspBox = Tabs.Visuals:AddLeftGroupbox("Players")
     EspBox:AddToggle("AuditEsp", {
         Text = "ESP",
         Default = state.config.visual.espEnabled,
@@ -248,34 +272,43 @@ function UI.build(ctx)
         Default = state.config.team.enabled ~= false,
     })
     EspBox:AddToggle("OffScreen", {
-        Text = "Off-screen indicators",
+        Text = "Off-screen arrows",
         Default = state.config.visual.offScreen,
     })
-    EspBox:AddToggle("Crosshair", {
+    EspBox:AddSlider("EspMaxDistance", {
+        Text = "ESP max distance",
+        Default = state.config.visual.maxDistance or 400,
+        Min = 80,
+        Max = 2500,
+        Rounding = 0,
+    })
+
+    local WorldBox = Tabs.Visuals:AddLeftGroupbox("World & HUD")
+    WorldBox:AddToggle("Fullbright", {
+        Text = "Fullbright",
+        Default = state.config.visual.fullbright,
+    })
+    WorldBox:AddToggle("WorldEsp", {
+        Text = "World ESP",
+        Default = state.config.visual.worldEsp,
+    })
+    WorldBox:AddToggle("Crosshair", {
         Text = "Custom crosshair",
         Default = state.config.visual.crosshair,
     })
-    EspBox:AddSlider("CrosshairSize", {
+    WorldBox:AddSlider("CrosshairSize", {
         Text = "Crosshair size",
         Default = state.config.visual.crosshairSize or 6,
         Min = 2,
         Max = 24,
         Rounding = 0,
     })
-    EspBox:AddSlider("CrosshairGap", {
+    WorldBox:AddSlider("CrosshairGap", {
         Text = "Crosshair gap",
         Default = state.config.visual.crosshairGap or 4,
         Min = 0,
         Max = 20,
         Rounding = 0,
-    })
-    EspBox:AddToggle("Fullbright", {
-        Text = "Fullbright",
-        Default = state.config.visual.fullbright,
-    })
-    EspBox:AddToggle("WorldEsp", {
-        Text = "World ESP (bomb/site)",
-        Default = state.config.visual.worldEsp,
     })
 
     local matList = (state.materialPresets and state.materialPresets.ALL)
@@ -286,16 +319,29 @@ function UI.build(ctx)
         Text = "Chams",
         Default = state.config.visual.chams,
     })
+    ChamBox:AddDropdown("ChamMode", {
+        Text = "Style",
+        Default = state.config.visual.chamMode or "Smooth",
+        Values = { "Smooth", "Outline", "Material" },
+    })
     ChamBox:AddDropdown("ChamMaterial", {
-        Text = "Material",
-        Default = state.config.visual.chamMaterial or "Highlight",
+        Text = "Material (Material mode)",
+        Default = state.config.visual.chamMaterial or "ForceField",
         Values = matList,
     })
     ChamBox:AddSlider("ChamFill", {
-        Text = "Fill / opacity",
-        Default = (state.config.visual.chamFill or 0.55) * 100,
+        Text = "Fill",
+        Default = (state.config.visual.chamFill or 0.42) * 100,
         Min = 0,
-        Max = 95,
+        Max = 90,
+        Rounding = 0,
+        Suffix = "%",
+    })
+    ChamBox:AddSlider("ChamOutline", {
+        Text = "Outline",
+        Default = (state.config.visual.chamOutline or 0.15) * 100,
+        Min = 0,
+        Max = 100,
         Rounding = 0,
         Suffix = "%",
     })
@@ -443,9 +489,15 @@ function UI.build(ctx)
         c.visual.headDot = toggleVal("HeadDot", c.visual.headDot)
         c.visual.offScreen = toggleVal("OffScreen", c.visual.offScreen)
         c.visual.chams = toggleVal("Chams", c.visual.chams)
-        c.visual.chamMaterial = optVal("ChamMaterial", c.visual.chamMaterial or "Highlight")
-        c.visual.chamFill = (optVal("ChamFill", (c.visual.chamFill or 0.55) * 100) or 55) / 100
+        local chamMode = optVal("ChamMode", c.visual.chamMode or "Smooth")
+        if type(chamMode) == "string" then
+            c.visual.chamMode = chamMode
+        end
+        c.visual.chamMaterial = optVal("ChamMaterial", c.visual.chamMaterial or "ForceField")
+        c.visual.chamFill = (optVal("ChamFill", (c.visual.chamFill or 0.42) * 100) or 42) / 100
+        c.visual.chamOutline = (optVal("ChamOutline", (c.visual.chamOutline or 0.15) * 100) or 15) / 100
         c.visual.chamThroughWalls = toggleVal("ChamThroughWalls", c.visual.chamThroughWalls)
+        c.visual.maxDistance = optVal("EspMaxDistance", c.visual.maxDistance or 400)
         c.visual.crosshair = toggleVal("Crosshair", c.visual.crosshair)
         c.visual.crosshairSize = optVal("CrosshairSize", c.visual.crosshairSize or 6)
         c.visual.crosshairGap = optVal("CrosshairGap", c.visual.crosshairGap or 4)
@@ -465,6 +517,16 @@ function UI.build(ctx)
         c.camera.forceThirdPerson = toggleVal("ForceThirdPerson", c.camera.forceThirdPerson)
         c.camera.thirdPersonDistance = optVal("ThirdPersonDistance", c.camera.thirdPersonDistance or 12)
         c.camera.shoulderHeight = (optVal("ShoulderHeight", (c.camera.shoulderHeight or 1.25) * 100) or 125) / 100
+        c.camera.fovEnabled = toggleVal("FovEnabled", c.camera.fovEnabled)
+        c.camera.fov = optVal("FovValue", c.camera.fov or 70)
+        if not c.ui then
+            c.ui = { watermark = true }
+        end
+        if not c.player then
+            c.player = { antiAfk = false }
+        end
+        c.ui.watermark = toggleVal("Watermark", c.ui.watermark ~= false)
+        c.player.antiAfk = toggleVal("AntiAfk", c.player.antiAfk == true)
         local wpn = c.weapon
         if wpn then
             wpn.enabled = toggleVal("WeaponStyle", wpn.enabled)
@@ -486,6 +548,18 @@ function UI.build(ctx)
     SaveManager:SetFolder("AuditScript-UGC")
 
     local SettingsTab = Window:AddTab("Settings")
+    local ScriptBox = SettingsTab:AddRightGroupbox("Script")
+    ScriptBox:AddButton({
+        Text = "Unload audit",
+        Func = function()
+            pcall(function()
+                Library:Unload()
+            end)
+            if onUnload then
+                onUnload()
+            end
+        end,
+    })
     SaveManager:BuildConfigSection(SettingsTab)
 
     local autoloadPath = SaveManager.Folder .. "/settings/autoload.txt"
@@ -533,6 +607,9 @@ function UI.build(ctx)
         "TeamCheckVis",
         "OffScreen",
         "WeaponStyle",
+        "FovEnabled",
+        "AntiAfk",
+        "Watermark",
     }
     local T = rawget(_G, "Toggles") or Toggles
     if T then
@@ -561,8 +638,12 @@ function UI.build(ctx)
             "JumpPower",
             "ThirdPersonDistance",
             "ShoulderHeight",
+            "ChamMode",
             "ChamMaterial",
             "ChamFill",
+            "ChamOutline",
+            "EspMaxDistance",
+            "FovValue",
             "WeaponTransparency",
             "WeaponColorR",
             "WeaponColorG",

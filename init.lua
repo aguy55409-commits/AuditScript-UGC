@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.26.1"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.27.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -75,6 +75,9 @@ local WorldEsp = import("Features/WorldEsp.lua")
 local SpeedHud = import("Features/SpeedHud.lua")
 local ThirdPerson = import("Features/ThirdPerson.lua")
 local Movement = import("Features/Movement.lua")
+local FovChanger = import("Features/FovChanger.lua")
+local Watermark = import("Features/Watermark.lua")
+local AntiAfk = import("Features/AntiAfk.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -120,7 +123,13 @@ if not Config.movement then
     Config.movement = { speedHud = false }
 end
 if not Config.camera then
-    Config.camera = { forceThirdPerson = false, thirdPersonDistance = 12 }
+    Config.camera = { forceThirdPerson = false, thirdPersonDistance = 12, fovEnabled = false, fov = 70 }
+end
+if not Config.ui then
+    Config.ui = { watermark = true }
+end
+if not Config.player then
+    Config.player = { antiAfk = false }
 end
 
 state.auditEsp = AuditEsp.new(state)
@@ -138,6 +147,9 @@ state.thirdPerson = ThirdPerson.new(state)
 state.movementFeat = Movement.new(state)
 state.crosshair = Crosshair.new(state)
 state.fullbright = Fullbright.new(state)
+state.fovChanger = FovChanger.new(state)
+state.watermark = Watermark.new(state)
+state.antiAfk = AntiAfk.new(state)
 
 local function movementActive()
     local m = Config.movement
@@ -189,6 +201,21 @@ local function applyFeatures()
     else
         state.fullbright:stop()
     end
+    if Config.camera and Config.camera.fovEnabled then
+        state.fovChanger:start()
+    else
+        state.fovChanger:stop()
+    end
+    if Config.ui and Config.ui.watermark then
+        state.watermark:start()
+    else
+        state.watermark:stop()
+    end
+    if Config.player and Config.player.antiAfk then
+        state.antiAfk:start()
+    else
+        state.antiAfk:stop()
+    end
     local a = Config.aim
     if a and (a.aimbot or a.spin or a.drawFov) then
         state.aimCombat:start()
@@ -234,6 +261,9 @@ local function shutdown()
     state.weaponStyle:stop()
     state.crosshair:stop()
     state.fullbright:stop()
+    state.fovChanger:stop()
+    state.watermark:stop()
+    state.antiAfk:stop()
     state.aimCombat:stop()
     state.recoilPull:stop()
     state.silentAim:stop()
