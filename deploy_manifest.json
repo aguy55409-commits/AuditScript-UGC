@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.27.0",
+  "version": "audit-0.28.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -12,6 +12,7 @@
     "Core/AimUtil.lua",
     "Core/TargetSelect.lua",
     "Core/AimTargetCache.lua",
+    "Core/AimPredict.lua",
     "Core/FireRateHook.lua",
     "Core/CombatRemotes.lua",
     "Core/FirePayloadUtil.lua",
@@ -31,6 +32,8 @@
     "Features/SilentAim.lua",
     "Features/Triggerbot.lua",
     "Features/Backtrack.lua",
+    "Features/AutoReload.lua",
+    "Features/AutoShoot.lua",
     "Features/Movement.lua",
     "Features/FovChanger.lua",
     "Features/Watermark.lua",

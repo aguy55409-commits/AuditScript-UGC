@@ -18,6 +18,7 @@ local PlaceProfile = {
     _netListeners = {},
     _predictModifiers = {},
     _lastShotArgs = nil,
+    _lastReloadArgs = nil,
     _lastShotDirection = nil,
     _hookUtil = nil,
     _inNetEvent = false,
@@ -194,7 +195,42 @@ local function combatFirePatchOn()
     if cfg.backtrack == true and cfg.backtrackAim ~= false then
         return true
     end
+    if cfg.autoShoot == true then
+        return true
+    end
     return false
+end
+
+function PlaceProfile.requestReload()
+    local shotTime = workspace:GetServerTimeNow()
+    local ok = false
+    pcall(function()
+        local Net = gameModules().Net
+        local remote = Net.event("Reload")
+        if remote and remote.FireServer then
+            if PlaceProfile._lastReloadArgs then
+                local args = PlaceProfile._lastReloadArgs
+                remote:FireServer(table.unpack(args))
+                ok = true
+            else
+                remote:FireServer(shotTime)
+                ok = true
+            end
+        end
+    end)
+    if not ok then
+        pcall(function()
+            local Net = gameModules().Net
+            local remote = Net.event("Reload")
+            remote:FireServer({ shotTime = shotTime })
+        end)
+    end
+    local audit = getgenv().BetaAudit
+    local vi = audit and audit.virtualInput
+    if vi and vi.tapKey then
+        pcall(vi.tapKey, Enum.KeyCode.R)
+    end
+    return true
 end
 
 local function patchOneFirePayload(audit, payload)
@@ -213,7 +249,7 @@ local function patchOneFirePayload(audit, payload)
         return
     end
     local sa = audit.silentAim
-    if cfg.silentAim and sa and sa.prepareServerFire then
+    if sa and sa.prepareServerFire and (cfg.silentAim or cfg.autoShoot) then
         sa:prepareServerFire(payload)
         return
     end

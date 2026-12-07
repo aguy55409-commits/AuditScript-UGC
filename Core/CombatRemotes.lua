@@ -82,6 +82,9 @@ function CombatRemotes.combatPatchEnabled()
     if cfg.backtrack == true and cfg.backtrackAim ~= false then
         return true
     end
+    if cfg.autoShoot == true then
+        return true
+    end
     return false
 end
 
@@ -119,6 +122,19 @@ function CombatRemotes.patchOutgoingArgs(args)
         return
     end
     pp.patchFirePayload(args)
+end
+
+local function cacheReloadFromNamecall(self, method, args)
+    if method ~= "FireServer" or not self or not self.Name then
+        return
+    end
+    if self.Name ~= "Reload" then
+        return
+    end
+    local profile = getgenv().BetaAudit and getgenv().BetaAudit.placeProfile
+    if profile and type(args) == "table" then
+        profile._lastReloadArgs = args
+    end
 end
 
 local function dispatchFireArgs(args)
@@ -321,11 +337,14 @@ function CombatRemotes.install()
     if type(hm) == "function" and type(gnm) == "function" then
         local oldNc
         oldNc = hm(game, "__namecall", function(self, ...)
-            if CombatRemotes.combatPatchEnabled() and gnm() == "FireServer" and self:IsA("RemoteEvent") then
+            if gnm() == "FireServer" and self:IsA("RemoteEvent") then
                 local args = { ... }
-                if isFireRemote(self) or argsNeedFirePatch(args) then
-                    dispatchFireArgs(args)
-                    return oldNc(self, table.unpack(args))
+                cacheReloadFromNamecall(self, "FireServer", args)
+                if CombatRemotes.combatPatchEnabled() then
+                    if isFireRemote(self) or argsNeedFirePatch(args) then
+                        dispatchFireArgs(args)
+                        return oldNc(self, table.unpack(args))
+                    end
                 end
             end
             return oldNc(self, ...)

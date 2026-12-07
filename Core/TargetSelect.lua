@@ -1,5 +1,34 @@
 local TargetSelect = {}
 
+local function applyPrediction(app, part, origin, opts, cfg)
+    if not part then
+        return nil
+    end
+    local pos = part.Position
+    local useLead = opts.predictLeadMs
+    if useLead == nil and cfg then
+        useLead = cfg.predictionLead and cfg.predictionMs or 0
+    end
+    if not useLead or useLead <= 0 then
+        return pos
+    end
+    local pred = app.aimPredict
+    if pred and pred.leadPosition then
+        return pred.leadPosition(part, origin, useLead, cfg and cfg.predictionBulletSpeed) or pos
+    end
+    return pos
+end
+
+local function scoreForPriority(priority, ang, dist, health)
+    if priority == "distance" then
+        return dist
+    end
+    if priority == "health" then
+        return health
+    end
+    return ang
+end
+
 local function partForName(character, name)
     if not character then
         return nil
@@ -60,6 +89,7 @@ function TargetSelect.pickBest(app, opts)
     end
     local useCameraRay = opts.useCameraRay == true
     local aimPartName = opts.aimPart or cfg.aimPart or "Head"
+    local priority = opts.priority or cfg.targetPriority or "fov"
     local maxDistance = opts.maxDistance
     if type(maxDistance) ~= "number" or maxDistance <= 0 then
         maxDistance = nil
@@ -91,10 +121,14 @@ function TargetSelect.pickBest(app, opts)
                 local ang = math.acos(math.clamp(look:Dot(dir), -1, 1))
                 if ang <= fovRad then
                     if TargetSelect.canSee(app, lp, plr.Character, part, visibleOnly, useCameraRay) then
-                        if ang < bestScore then
-                            bestScore = ang
+                        local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+                        local hp = hum and hum.Health or math.huge
+                        local dist = (pos - origin).Magnitude
+                        local score = scoreForPriority(priority, ang, dist, hp)
+                        if score < bestScore then
+                            bestScore = score
                             bestPlr = plr
-                            bestPos = pos
+                            bestPos = applyPrediction(app, part, origin, opts, cfg)
                             bestPart = part
                         end
                     end

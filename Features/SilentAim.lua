@@ -18,6 +18,14 @@ function SilentAim:_enabled()
     return cfg and cfg.silentAim == true
 end
 
+function SilentAim:_firePatchActive()
+    local cfg = self:_cfg()
+    if not cfg then
+        return false
+    end
+    return cfg.silentAim == true or cfg.autoShoot == true
+end
+
 function SilentAim:_shotOrigin(cam)
     cam = cam or workspace.CurrentCamera
     if not cam then
@@ -41,7 +49,7 @@ function SilentAim:pickTarget()
             return nil, pos
         end
     end
-    if not self:_enabled() then
+    if not self:_firePatchActive() then
         return nil, nil
     end
     local ts = self.app.targetSelect
@@ -55,6 +63,8 @@ function SilentAim:pickTarget()
         visibleOnly = cfg.silentVisibleOnly == true,
         useCameraRay = cfg.silentVisibleOnly == true,
         aimPart = cfg.aimPart,
+        predictLeadMs = cfg.predictionLead and cfg.predictionMs or 0,
+        priority = cfg.targetPriority,
     }
     if cache and cache.pick then
         return cache.pick(self.app, opts)
@@ -93,7 +103,7 @@ function SilentAim:storePending(ctx)
 end
 
 function SilentAim:prepareServerFire(payload)
-    if not self:_enabled() or type(payload) ~= "table" then
+    if not self:_firePatchActive() or type(payload) ~= "table" then
         return payload
     end
     local _, pos = self:pickTarget()
@@ -114,7 +124,7 @@ function SilentAim:prepareServerFire(payload)
 end
 
 function SilentAim:_onPredict(_ws, _t, _f1, look, _f2)
-    if not self:_enabled() then
+    if not self:_firePatchActive() then
         return
     end
     local _, targetPos = self:pickTarget()
@@ -129,7 +139,7 @@ end
 
 function SilentAim:start()
     self:stop()
-    if not self:_enabled() then
+    if not self:_firePatchActive() then
         return
     end
     local profile = self.app.placeProfile

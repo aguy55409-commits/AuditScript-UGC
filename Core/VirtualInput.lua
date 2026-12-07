@@ -65,4 +65,21 @@ function VirtualInput.releaseIfHeld(wasHeld)
     end
 end
 
+function VirtualInput.tapKey(keyCode)
+    if typeof(keyCode) ~= "EnumItem" then
+        return false
+    end
+    local press = genvFn("keypress")
+    if press then
+        local vk = keyCode.Value
+        return pcall(press, vk) == true
+    end
+    local UIS = game:GetService("UserInputService")
+    pcall(function()
+        UIS:SendKeyEvent(true, keyCode, false, game)
+        UIS:SendKeyEvent(false, keyCode, false, game)
+    end)
+    return true
+end
+
 return VirtualInput

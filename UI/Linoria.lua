@@ -96,6 +96,40 @@ function UI.build(ctx)
         Default = state.config.aim.silentVisibleOnly == true,
     })
 
+    local AssistBox = Tabs.Combat:AddLeftGroupbox("Combat assist")
+    AssistBox:AddToggle("AutoShoot", {
+        Text = "Auto shoot (FOV target)",
+        Default = state.config.aim.autoShoot == true,
+    })
+    AssistBox:AddSlider("AutoShootFov", {
+        Text = "Auto shoot FOV",
+        Default = state.config.aim.autoShootFov or 90,
+        Min = 10,
+        Max = 180,
+        Rounding = 0,
+        Suffix = "°",
+    })
+    AssistBox:AddToggle("AutoReload", {
+        Text = "Auto reload (empty mag)",
+        Default = state.config.aim.autoReload == true,
+    })
+    AssistBox:AddToggle("PredictionLead", {
+        Text = "Movement prediction",
+        Default = state.config.aim.predictionLead ~= false,
+    })
+    AssistBox:AddSlider("PredictionMs", {
+        Text = "Prediction (ms)",
+        Default = state.config.aim.predictionMs or 85,
+        Min = 0,
+        Max = 250,
+        Rounding = 0,
+    })
+    AssistBox:AddDropdown("TargetPriority", {
+        Text = "Target priority",
+        Default = state.config.aim.targetPriority or "fov",
+        Values = { "fov", "distance", "health" },
+    })
+
     local RecoilBox = Tabs.Aim:AddLeftGroupbox("Recoil")
     RecoilBox:AddToggle("RecoilPull", {
         Text = "Recoil pull (pulldown)",
@@ -474,6 +508,15 @@ function UI.build(ctx)
             aim.triggerbotFovDeg = optVal("TriggerbotFov", aim.triggerbotFovDeg or 22)
             aim.triggerbotMaxDistance = optVal("TriggerbotMaxDistance", aim.triggerbotMaxDistance or 650)
             aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly == true)
+            aim.autoShoot = toggleVal("AutoShoot", aim.autoShoot)
+            aim.autoShootFov = optVal("AutoShootFov", aim.autoShootFov or 90)
+            aim.autoReload = toggleVal("AutoReload", aim.autoReload)
+            aim.predictionLead = toggleVal("PredictionLead", aim.predictionLead ~= false)
+            aim.predictionMs = optVal("PredictionMs", aim.predictionMs or 85)
+            local pri = optVal("TargetPriority", aim.targetPriority or "fov")
+            if type(pri) == "string" then
+                aim.targetPriority = pri
+            end
             local act = optVal("TriggerbotActivation", aim.triggerbotActivation or "Always")
             if type(act) == "string" then
                 aim.triggerbotActivation = act
@@ -589,6 +632,9 @@ function UI.build(ctx)
         "SilentVisibleOnly",
         "Backtrack",
         "BacktrackAim",
+        "AutoShoot",
+        "AutoReload",
+        "PredictionLead",
         "Triggerbot",
         "TriggerbotVisibleOnly",
         "WalkSpeedBoost",
@@ -630,6 +676,9 @@ function UI.build(ctx)
             "RecoilPullSpeed",
             "SilentAimFov",
             "BacktrackMs",
+            "AutoShootFov",
+            "PredictionMs",
+            "TargetPriority",
             "TriggerbotDelay",
             "TriggerbotFov",
             "TriggerbotMaxDistance",
