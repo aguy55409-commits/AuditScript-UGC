@@ -55,7 +55,7 @@ Use **Report** tab → **Copy session summary** before closing Roblox.
 
 ## Implementing game-specific hooks
 
-Edit `Config/PlaceProfile.lua`:
+Edit the active place profile under `Config/Profiles/` (e.g. `Ugc.lua`):
 
 - `getTeam(player)` — return team name or nil
 - `isEnemy(localPlayer, other)` — for team check
