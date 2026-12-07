@@ -57,7 +57,13 @@ function FirePacing.alignOutboundPayload(payload, ws)
     if type(shotTime) ~= "number" or shotTime ~= shotTime then
         shotTime = now
     end
-    local paced = math.max(shotTime, last + gap)
+    local minTime = last + gap
+    if shotTime >= minTime - 0.001 then
+        FirePacing._lastOutboundShotTime = math.max(last, shotTime)
+        payload._auditPaced = true
+        return payload
+    end
+    local paced = math.max(shotTime, minTime)
     paced = math.max(paced, now - MAX_AGE)
     paced = math.min(paced, now + MAX_LEAD)
     payload.shotTime = paced

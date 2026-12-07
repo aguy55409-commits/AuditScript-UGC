@@ -98,7 +98,6 @@ return {
         aimbotSmooth = 14,
         aimVisibleOnly = false,
         rapidFire = false,
-        rapidFireRate = 22,
         aimPart = "Head",
         drawFov = false,
         spin = false,

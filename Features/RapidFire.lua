@@ -5,6 +5,7 @@ function RapidFire.new(app)
     return setmetatable({
         app = app,
         _hb = nil,
+        _predictMod = nil,
     }, RapidFire)
 end
 
@@ -34,6 +35,13 @@ function RapidFire:_gunState()
     return nil
 end
 
+function RapidFire:_zeroGun(ws)
+    local frHook = self:_fireHook()
+    if ws and frHook and frHook.zeroWeaponFireTimers then
+        frHook.zeroWeaponFireTimers(ws)
+    end
+end
+
 function RapidFire:start()
     self:stop()
     if not self:_enabled() then
@@ -51,6 +59,18 @@ function RapidFire:start()
     if profile and profile.ensureWeaponHooks then
         profile.ensureWeaponHooks()
     end
+    local selfRef = self
+    if profile and profile.addPredictModifier then
+        self._predictMod = profile.addPredictModifier(function(ws)
+            if not selfRef:_enabled() then
+                return
+            end
+            local weaponEquip = selfRef.app.weaponEquip
+            if weaponEquip and weaponEquip.isGunEquippedState and weaponEquip.isGunEquippedState(ws) then
+                selfRef:_zeroGun(ws)
+            end
+        end)
+    end
     local cr = self.app.combatRemotes
     if cr and cr.sync then
         pcall(cr.sync)
@@ -65,21 +85,22 @@ function RapidFire:start()
     end
     local UIS = self.app.services.UserInputService
     self._hb = self.app.services.RunService.Heartbeat:Connect(function()
-        if not self:_enabled() then
+        if not selfRef:_enabled() then
             return
         end
-        if not UIS or not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-            return
-        end
-        local ws = self:_gunState()
-        local frHook = self:_fireHook()
-        if ws and frHook and frHook.zeroWeaponFireTimers then
-            frHook.zeroWeaponFireTimers(ws)
+        if UIS and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+            selfRef:_zeroGun(selfRef:_gunState())
         end
     end)
 end
 
 function RapidFire:stop()
+    if self._predictMod then
+        pcall(function()
+            self._predictMod:Disconnect()
+        end)
+        self._predictMod = nil
+    end
     if self._hb then
         self._hb:Disconnect()
         self._hb = nil

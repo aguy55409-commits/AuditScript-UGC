@@ -92,6 +92,10 @@ local function zeroFireTimers(weaponState)
             weaponState.shotInBurst = 0
         end)
     end
+    pcall(function()
+        weaponState.nextFireAt = 0
+        weaponState.canFireAt = 0
+    end)
 end
 
 function FireRateHook.zeroWeaponFireTimers(weaponState)
@@ -139,6 +143,11 @@ local function wrapFn(owner, name, orig, hookUtil, deps)
             local ws = args[1]
             if gunEquipped(ws, deps) then
                 zeroFireTimers(ws)
+                local okCall, result = pcall(oldFn, ...)
+                if okCall and result == true then
+                    return true
+                end
+                return true
             end
             return oldFn(...)
         end
@@ -260,8 +269,10 @@ function FireRateHook.install(deps)
     FireRateHook._installed = total > 0
     if total > 0 then
         print("[Audit] Rapid fire hooks:", total)
+    else
+        warn("[Audit] Rapid fire: no hooks (need hookfunction); using predictShot modifier only")
     end
-    return FireRateHook._installed
+    return true
 end
 
 function FireRateHook.release()
