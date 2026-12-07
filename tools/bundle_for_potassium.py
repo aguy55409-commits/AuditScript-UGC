@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-AUDIT_VERSION = "audit-0.31.1"
+AUDIT_VERSION = "audit-0.31.2"
 ROOT_NAME = "AuditScript"
 AUDIT = Path(__file__).resolve().parents[1]
 REL_FILES = [
@@ -38,7 +38,6 @@ REL_FILES = [
     "Features/RecoilPull.lua",
     "Core/NoSpreadHook.lua",
     "Features/NoSpread.lua",
-    "Features/Triggerbot.lua",
     "Features/AutoReload.lua",
     "Features/Movement.lua",
     "Features/FovChanger.lua",

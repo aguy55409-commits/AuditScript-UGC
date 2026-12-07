@@ -174,35 +174,6 @@ function UI.build(ctx)
         Suffix = "%",
     })
 
-    local TriggerBox = Tabs.Combat:AddRightGroupbox("Triggerbot")
-    TriggerBox:AddToggle("Triggerbot", {
-        Text = "Triggerbot (auto fire)",
-        Default = state.config.aim.triggerbot == true,
-    })
-    TriggerBox:AddSlider("TriggerbotDelay", {
-        Text = "Delay between shots (ms)",
-        Default = state.config.aim.triggerbotDelayMs or 100,
-        Min = 0,
-        Max = 2000,
-        Rounding = 0,
-    })
-    TriggerBox:AddSlider("TriggerbotMaxDistance", {
-        Text = "Max distance",
-        Default = state.config.aim.triggerbotMaxDistance or 650,
-        Min = 50,
-        Max = 2500,
-        Rounding = 0,
-    })
-    TriggerBox:AddToggle("TriggerbotVisibleOnly", {
-        Text = "Visible only",
-        Default = state.config.aim.triggerbotVisibleOnly == true,
-    })
-    TriggerBox:AddDropdown("TriggerbotActivation", {
-        Text = "Active when",
-        Default = state.config.aim.triggerbotActivation or "Always",
-        Values = { "Always", "Mouse2", "LeftShift", "LeftAlt", "E" },
-    })
-
     local AimRight = Tabs.Combat:AddRightGroupbox("Misc")
     AimRight:AddToggle("Spin", {
         Text = "Spin",
@@ -466,20 +437,12 @@ function UI.build(ctx)
             aim.recoilPullStrength = (optVal("RecoilPullStrength", (aim.recoilPullStrength or 0.82) * 100) or 82) / 100
             aim.recoilPullSpeed = optVal("RecoilPullSpeed", aim.recoilPullSpeed or 22)
             aim.noSpread = toggleVal("NoSpread", aim.noSpread == true)
-            aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
-            aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 100)
-            aim.triggerbotMaxDistance = optVal("TriggerbotMaxDistance", aim.triggerbotMaxDistance or 650)
-            aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly == true)
             aim.autoReload = toggleVal("AutoReload", aim.autoReload)
             aim.predictionLead = toggleVal("PredictionLead", aim.predictionLead ~= false)
             aim.predictionMs = optVal("PredictionMs", aim.predictionMs or 85)
             local pri = optVal("TargetPriority", aim.targetPriority or "fov")
             if type(pri) == "string" then
                 aim.targetPriority = pri
-            end
-            local act = optVal("TriggerbotActivation", aim.triggerbotActivation or "Always")
-            if type(act) == "string" then
-                aim.triggerbotActivation = act
             end
             local part = optVal("AimPart", aim.aimPart)
             if type(part) == "string" then
@@ -595,8 +558,6 @@ function UI.build(ctx)
         "NoSpread",
         "AutoReload",
         "PredictionLead",
-        "Triggerbot",
-        "TriggerbotVisibleOnly",
         "WalkSpeedBoost",
         "JumpBoost",
         "ForceThirdPerson",
@@ -637,9 +598,6 @@ function UI.build(ctx)
             "RecoilPullSpeed",
             "PredictionMs",
             "TargetPriority",
-            "TriggerbotDelay",
-            "TriggerbotMaxDistance",
-            "TriggerbotActivation",
             "WalkSpeed",
             "JumpPower",
             "ThirdPersonDistance",

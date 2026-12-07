@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.31.1",
+  "version": "audit-0.31.2",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -32,7 +32,6 @@
     "Features/RecoilPull.lua",
     "Core/NoSpreadHook.lua",
     "Features/NoSpread.lua",
-    "Features/Triggerbot.lua",
     "Features/AutoReload.lua",
     "Features/Movement.lua",
     "Features/FovChanger.lua",

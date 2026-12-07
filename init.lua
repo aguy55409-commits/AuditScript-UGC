@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.31.1"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.31.2"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -68,7 +68,6 @@ local RecoilPull = import("Features/RecoilPull.lua")
 local AimCombat = import("Features/AimCombat.lua")
 local NoSpreadHook = import("Core/NoSpreadHook.lua")
 local NoSpread = import("Features/NoSpread.lua")
-local Triggerbot = import("Features/Triggerbot.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
 local Chams = import("Features/Chams.lua")
 local Crosshair = import("Features/Crosshair.lua")
@@ -145,7 +144,6 @@ state.weaponStyle = WeaponStyle.new(state)
 state.offScreen = OffScreen.new(state)
 state.recoilPull = RecoilPull.new(state)
 state.noSpreadFeat = NoSpread.new(state)
-state.triggerbot = Triggerbot.new(state)
 state.chams = Chams.new(state)
 state.worldEsp = WorldEsp.new(state)
 state.speedHud = SpeedHud.new(state)
@@ -250,12 +248,7 @@ local function applyFeatures()
     else
         state.autoReload:stop()
     end
-    if a and a.triggerbot then
-        state.triggerbot:start()
-    else
-        state.triggerbot:stop()
-    end
-    if a and (a.noSpread or a.recoilPull or a.triggerbot or a.autoReload) then
+    if a and (a.noSpread or a.recoilPull or a.autoReload) then
         pcall(PlaceProfile.ensureWeaponHooks)
     end
     if PlaceProfile.syncNetEventHook then
@@ -280,7 +273,6 @@ local function shutdown()
     state.aimCombat:stop()
     state.recoilPull:stop()
     state.noSpreadFeat:stop()
-    state.triggerbot:stop()
     state.autoReload:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)

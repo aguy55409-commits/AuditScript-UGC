@@ -1,8 +1,7 @@
---[[ Perfect no spread: Shared.Logic.Spread bloom/error + ShotDirection.compute (UGC dumps). ]]
+--[[ No spread: zero bloom only inside predictShot; straighten Fire payloads (no global ShotDirection). ]]
 
 local NoSpreadHook = {
     _installed = false,
-    _predictConn = nil,
     _restores = {},
 }
 
@@ -12,61 +11,9 @@ local function noSpreadOn()
     return cfg and cfg.noSpread == true
 end
 
-local function isLookDir(v)
-    local t = typeof(v)
-    return t == "Vector3" or t == "vector"
-end
-
-local function unitLook(v)
-    if not isLookDir(v) then
-        return nil
-    end
-    if typeof(v) == "Vector3" then
-        return v.Magnitude > 1e-6 and v.Unit or v
-    end
-    local mag = vector.magnitude(v)
-    if mag <= 1e-6 then
-        return v
-    end
-    return vector.normalize(v)
-end
-
-local function shotOrigin(payload, audit)
-    if type(payload) == "table" and typeof(payload.origin) == "Vector3" then
-        return payload.origin
-    end
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return nil
-    end
-    local util = audit and audit.viewmodelUtil
-    if util and util.muzzlePosition then
-        local muzzle = util.muzzlePosition(cam)
-        if typeof(muzzle) == "Vector3" then
-            return muzzle
-        end
-    end
-    return cam.CFrame.Position
-end
-
-function NoSpreadHook.zeroWeaponBloom(weaponState)
-    if type(weaponState) ~= "table" then
-        return
-    end
-    pcall(function()
-        weaponState.bloom = 0
-        weaponState.shotInBurst = 0
-    end)
-end
-
-function NoSpreadHook.maintainCachedWeapon()
-    if not noSpreadOn() then
-        return
-    end
+local function inPredictShot()
     local pp = getgenv().BetaAudit and getgenv().BetaAudit.placeProfile
-    if pp and pp._lastWeaponState then
-        NoSpreadHook.zeroWeaponBloom(pp._lastWeaponState)
-    end
+    return pp and pp._inPredictShot == true
 end
 
 function NoSpreadHook.straightenFirePayload(payload)
@@ -77,20 +24,21 @@ function NoSpreadHook.straightenFirePayload(payload)
     if not cam then
         return payload
     end
-    local audit = getgenv().BetaAudit
-    local origin = shotOrigin(payload, audit)
     local look = cam.CFrame.LookVector
     if look.Magnitude < 1e-4 then
         return payload
     end
     local dir = look.Unit
-    if typeof(origin) == "Vector3" and typeof(payload.aimDir) == "Vector3" then
-        payload.aimDir = dir
-    elseif typeof(payload.aimDir) == "Vector3" then
+    if typeof(payload.aimDir) == "Vector3" then
         payload.aimDir = dir
     end
-    if typeof(payload.origin) ~= "Vector3" and typeof(origin) == "Vector3" then
-        payload.origin = origin
+    local d = payload.direction or payload.dir
+    if typeof(d) == "Vector3" then
+        if payload.direction then
+            payload.direction = dir
+        else
+            payload.dir = dir
+        end
     end
     return payload
 end
@@ -117,45 +65,14 @@ local function hookSpreadApi()
         return
     end
     local Spread = logicModule("Spread")
-    if not Spread then
+    if not Spread or type(Spread.shotBloom) ~= "function" then
         return
     end
-    local specs = {
-        shotBloom = function(orig, ...)
-            if noSpreadOn() then
-                return 0, 0
-            end
-            return orig(...)
-        end,
-    }
-    for key, handler in pairs(specs) do
-        if type(Spread[key]) == "function" then
-            local _, restore = hu.hookClosure(Spread[key], handler)
-            if restore then
-                table.insert(NoSpreadHook._restores, restore)
-            end
+    local _, restore = hu.hookClosure(Spread.shotBloom, function(orig, ...)
+        if noSpreadOn() and inPredictShot() then
+            return 0, 0
         end
-    end
-end
-
-local function hookShotDirection()
-    local hu = getgenv().BetaAudit and getgenv().BetaAudit.hookUtil
-    if not hu or not hu.hookClosure then
-        return
-    end
-    local SD = logicModule("ShotDirection")
-    if not SD or type(SD.compute) ~= "function" then
-        return
-    end
-    local _, restore = hu.hookClosure(SD.compute, function(orig, baseDir, ...)
-        if not noSpreadOn() then
-            return orig(baseDir, ...)
-        end
-        local u = unitLook(baseDir)
-        if u then
-            return { u }
-        end
-        return orig(baseDir, ...)
+        return orig(...)
     end)
     if restore then
         table.insert(NoSpreadHook._restores, restore)
@@ -166,23 +83,11 @@ function NoSpreadHook.install()
     if NoSpreadHook._installed then
         return true
     end
+    hookSpreadApi()
     local audit = getgenv().BetaAudit
     local pp = audit and audit.placeProfile
-    if pp and pp.addPredictModifier then
-        NoSpreadHook._predictConn = pp.addPredictModifier(function(ws)
-            if not noSpreadOn() then
-                return
-            end
-            NoSpreadHook.zeroWeaponBloom(ws)
-        end)
-    end
-    hookSpreadApi()
-    hookShotDirection()
     if pp and pp.ensureWeaponHooks then
         pcall(pp.ensureWeaponHooks)
-    end
-    if pp and pp.syncNetEventHook then
-        pcall(pp.syncNetEventHook)
     end
     local cr = audit and audit.combatRemotes
     if cr and cr.sync then
@@ -193,12 +98,6 @@ function NoSpreadHook.install()
 end
 
 function NoSpreadHook.uninstall()
-    if NoSpreadHook._predictConn then
-        pcall(function()
-            NoSpreadHook._predictConn:Disconnect()
-        end)
-        NoSpreadHook._predictConn = nil
-    end
     for i = #NoSpreadHook._restores, 1, -1 do
         pcall(NoSpreadHook._restores[i])
         NoSpreadHook._restores[i] = nil
