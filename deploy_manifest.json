@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.29.2",
+  "version": "audit-0.30.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -17,6 +17,7 @@
     "Core/CombatRemotes.lua",
     "Core/FirePayloadUtil.lua",
     "Core/FireAimPatch.lua",
+    "Core/ShotSegment.lua",
     "Core/VirtualInput.lua",
     "Core/MaterialPresets.lua",
     "Core/Services.lua",
@@ -38,6 +39,7 @@
     "Features/AntiAfk.lua",
     "Features/Chams.lua",
     "Features/Crosshair.lua",
+    "Features/BulletTracers.lua",
     "Features/Fullbright.lua",
     "Features/WorldEsp.lua",
     "Features/SpeedHud.lua",

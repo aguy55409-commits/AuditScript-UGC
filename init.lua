@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.29.2"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.30.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -53,6 +53,7 @@ local FireRateHook = import("Core/FireRateHook.lua")
 local CombatRemotes = import("Core/CombatRemotes.lua")
 local FirePayloadUtil = import("Core/FirePayloadUtil.lua")
 local FireAimPatch = import("Core/FireAimPatch.lua")
+local ShotSegment = import("Core/ShotSegment.lua")
 local AimTargetCache = import("Core/AimTargetCache.lua")
 local AimPredict = import("Core/AimPredict.lua")
 local VirtualInput = import("Core/VirtualInput.lua")
@@ -70,6 +71,7 @@ local Triggerbot = import("Features/Triggerbot.lua")
 local WeaponStyle = import("Features/WeaponStyle.lua")
 local Chams = import("Features/Chams.lua")
 local Crosshair = import("Features/Crosshair.lua")
+local BulletTracers = import("Features/BulletTracers.lua")
 local Fullbright = import("Features/Fullbright.lua")
 local WorldEsp = import("Features/WorldEsp.lua")
 local SpeedHud = import("Features/SpeedHud.lua")
@@ -115,6 +117,7 @@ local state = {
     combatRemotes = CombatRemotes,
     firePayloadUtil = FirePayloadUtil,
     fireAimPatch = FireAimPatch,
+    shotSegment = ShotSegment,
     aimTargetCache = AimTargetCache,
     aimPredict = AimPredict,
     virtualInput = VirtualInput,
@@ -147,6 +150,7 @@ state.speedHud = SpeedHud.new(state)
 state.thirdPerson = ThirdPerson.new(state)
 state.movementFeat = Movement.new(state)
 state.crosshair = Crosshair.new(state)
+state.bulletTracers = BulletTracers.new(state)
 state.fullbright = Fullbright.new(state)
 state.fovChanger = FovChanger.new(state)
 state.watermark = Watermark.new(state)
@@ -197,6 +201,11 @@ local function applyFeatures()
         state.crosshair:start()
     else
         state.crosshair:stop()
+    end
+    if Config.visual.bulletTracers then
+        state.bulletTracers:start()
+    else
+        state.bulletTracers:stop()
     end
     if Config.visual.fullbright then
         state.fullbright:start()
@@ -261,6 +270,7 @@ local function shutdown()
     state.movementFeat:stop()
     state.weaponStyle:stop()
     state.crosshair:stop()
+    state.bulletTracers:stop()
     state.fullbright:stop()
     state.fovChanger:stop()
     state.watermark:stop()

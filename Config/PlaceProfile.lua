@@ -386,6 +386,55 @@ function PlaceProfile.addNetEventListener(callback)
     return { Disconnect = function() end }
 end
 
+function PlaceProfile.connectServerShotFx(callback)
+    if type(callback) ~= "function" then
+        return { Disconnect = function() end }
+    end
+    ensureNetIds()
+    local conns = {}
+    local function bindName(name)
+        local id = idFor(name)
+        if id == nil then
+            return
+        end
+        local ok, remote = pcall(function()
+            return gameModules().Net.event(id)
+        end)
+        if not ok or not remote then
+            return
+        end
+        if remote.OnClientEvent and remote.OnClientEvent.Connect then
+            local conn = remote.OnClientEvent:Connect(function(...)
+                callback(name, ...)
+            end)
+            conns[#conns + 1] = conn
+        end
+    end
+    bindName("ShotFx")
+    bindName("HitConfirm")
+    bindName("BeamTrigger")
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    if remotes then
+        for _, child in ipairs(remotes:GetChildren()) do
+            if child:IsA("RemoteEvent") and (child.Name == "ShotFx" or child.Name == "HitConfirm") then
+                local conn = child.OnClientEvent:Connect(function(...)
+                    callback(child.Name, ...)
+                end)
+                conns[#conns + 1] = conn
+            end
+        end
+    end
+    return {
+        Disconnect = function()
+            for _, conn in ipairs(conns) do
+                pcall(function()
+                    conn:Disconnect()
+                end)
+            end
+        end,
+    }
+end
+
 function PlaceProfile.vectorsFromShotPayload(payload)
     if type(payload) ~= "table" then
         return nil, nil

@@ -288,6 +288,25 @@ function UI.build(ctx)
         Text = "World ESP",
         Default = state.config.visual.worldEsp,
     })
+    WorldBox:AddToggle("BulletTracers", {
+        Text = "Bullet tracers (server ShotFx)",
+        Default = state.config.visual.bulletTracers == true,
+    })
+    WorldBox:AddSlider("TracerDuration", {
+        Text = "Tracer life (s)",
+        Default = state.config.visual.tracerDuration or 0.45,
+        Min = 0.1,
+        Max = 2,
+        Rounding = 2,
+    })
+    WorldBox:AddSlider("TracerThickness", {
+        Text = "Line thickness",
+        Default = (state.config.visual.tracerThickness or 0.14) * 100,
+        Min = 6,
+        Max = 50,
+        Rounding = 0,
+        Suffix = "%",
+    })
     WorldBox:AddToggle("Crosshair", {
         Text = "Custom crosshair",
         Default = state.config.visual.crosshair,
@@ -497,6 +516,10 @@ function UI.build(ctx)
         c.visual.chamOutline = (optVal("ChamOutline", (c.visual.chamOutline or 0.15) * 100) or 15) / 100
         c.visual.chamThroughWalls = toggleVal("ChamThroughWalls", c.visual.chamThroughWalls)
         c.visual.maxDistance = optVal("EspMaxDistance", c.visual.maxDistance or 400)
+        c.visual.bulletTracers = toggleVal("BulletTracers", c.visual.bulletTracers == true)
+        c.visual.tracerDuration = optVal("TracerDuration", c.visual.tracerDuration or 0.45)
+        c.visual.tracerThickness =
+            (optVal("TracerThickness", (c.visual.tracerThickness or 0.14) * 100) or 14) / 100
         c.visual.crosshair = toggleVal("Crosshair", c.visual.crosshair)
         c.visual.crosshairSize = optVal("CrosshairSize", c.visual.crosshairSize or 6)
         c.visual.crosshairGap = optVal("CrosshairGap", c.visual.crosshairGap or 4)
@@ -597,6 +620,7 @@ function UI.build(ctx)
         "Chams",
         "ChamThroughWalls",
         "WeaponCustomColor",
+        "BulletTracers",
         "Crosshair",
         "Fullbright",
         "WorldEsp",
@@ -642,6 +666,8 @@ function UI.build(ctx)
             "ChamFill",
             "ChamOutline",
             "EspMaxDistance",
+            "TracerDuration",
+            "TracerThickness",
             "FovValue",
             "WeaponTransparency",
             "WeaponColorR",
