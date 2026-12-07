@@ -56,6 +56,7 @@ function VirtualInput.click()
     if not VirtualInput.setMouseButton1(true) then
         return false
     end
+    task.wait(0.03)
     return VirtualInput.setMouseButton1(false)
 end
 

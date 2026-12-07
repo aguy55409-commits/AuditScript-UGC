@@ -107,8 +107,6 @@ return {
         triggerbotVisibleOnly = false,
         triggerbotMaxDistance = 650,
         triggerbotActivation = "Always",
-        backtrack = false,
-        backtrackMs = 400,
         autoReload = false,
         predictionLead = true,
         predictionMs = 85,

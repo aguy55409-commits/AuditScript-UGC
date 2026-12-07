@@ -187,19 +187,6 @@ function UI.build(ctx)
         Suffix = "%",
     })
 
-    local BacktrackBox = Tabs.Combat:AddRightGroupbox("Backtrack")
-    BacktrackBox:AddToggle("Backtrack", {
-        Text = "Lag backtrack (patch Fire)",
-        Default = state.config.aim.backtrack == true,
-    })
-    BacktrackBox:AddSlider("BacktrackMs", {
-        Text = "Simulated ping (ms)",
-        Default = state.config.aim.backtrackMs or 400,
-        Min = 80,
-        Max = 600,
-        Rounding = 0,
-    })
-
     local TriggerBox = Tabs.Combat:AddRightGroupbox("Triggerbot")
     TriggerBox:AddToggle("Triggerbot", {
         Text = "Triggerbot (virtual LMB)",
@@ -221,7 +208,7 @@ function UI.build(ctx)
     })
     TriggerBox:AddToggle("TriggerbotVisibleOnly", {
         Text = "Visible only",
-        Default = state.config.aim.triggerbotVisibleOnly ~= false,
+        Default = state.config.aim.triggerbotVisibleOnly == true,
     })
     TriggerBox:AddDropdown("TriggerbotActivation", {
         Text = "Active when",
@@ -475,8 +462,6 @@ function UI.build(ctx)
             aim.silentAim = toggleVal("SilentAim", aim.silentAim)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
-            aim.backtrack = toggleVal("Backtrack", aim.backtrack)
-            aim.backtrackMs = optVal("BacktrackMs", aim.backtrackMs or 400)
             aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
             aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 100)
             aim.triggerbotMaxDistance = optVal("TriggerbotMaxDistance", aim.triggerbotMaxDistance or 650)
@@ -601,7 +586,6 @@ function UI.build(ctx)
         "RecoilPull",
         "SilentAim",
         "SilentVisibleOnly",
-        "Backtrack",
         "AutoReload",
         "PredictionLead",
         "Triggerbot",
@@ -644,7 +628,6 @@ function UI.build(ctx)
             "RecoilPullStrength",
             "RecoilPullSpeed",
             "SilentAimFov",
-            "BacktrackMs",
             "PredictionMs",
             "TargetPriority",
             "TriggerbotDelay",

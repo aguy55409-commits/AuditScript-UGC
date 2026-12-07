@@ -42,13 +42,6 @@ function SilentAim:_shotOrigin(cam)
 end
 
 function SilentAim:pickTarget()
-    local bt = self.app.backtrack
-    if bt and bt:enabled() and bt:crosshairOnLagTarget() then
-        local pos = bt:pickFireAimPos()
-        if typeof(pos) == "Vector3" then
-            return nil, pos
-        end
-    end
     if not self:_firePatchActive() then
         return nil, nil
     end

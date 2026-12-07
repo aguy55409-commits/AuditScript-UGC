@@ -192,9 +192,6 @@ local function combatFirePatchOn()
     if cfg.silentAim == true then
         return true
     end
-    if cfg.backtrack == true then
-        return true
-    end
     return false
 end
 
@@ -239,19 +236,10 @@ local function patchOneFirePayload(audit, payload)
         return
     end
     local cfg = audit.config.aim
-    local bt = audit.backtrack
-    local onLag = bt and bt.crosshairOnLagTarget and bt:crosshairOnLagTarget()
-    if onLag and bt.prepareServerFire then
-        bt:prepareServerFire(payload)
-        return
-    end
     local sa = audit.silentAim
     if sa and sa.prepareServerFire and cfg.silentAim then
         sa:prepareServerFire(payload)
         return
-    end
-    if bt and bt.prepareServerFire then
-        bt:prepareServerFire(payload)
     end
 end
 
