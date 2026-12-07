@@ -5,13 +5,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-AUDIT_VERSION = "audit-0.32.3"
+AUDIT_VERSION = "audit-0.33.0"
 ROOT_NAME = "AuditScript"
 AUDIT = Path(__file__).resolve().parents[1]
 REL_FILES = [
     "init.lua",
     "Config/Default.lua",
-    "Config/PlaceProfile.lua",
+    "Config/PlaceRouter.lua",
+    "Config/Places/Ugc.lua",
+    "Config/Places/Generic.lua",
+    "Config/Profiles/Ugc.lua",
+    "Config/Profiles/Generic.lua",
     "Config/NetMap.lua",
     "Core/HookUtil.lua",
     "Core/ViewmodelUtil.lua",
@@ -79,6 +83,8 @@ def main() -> None:
             "end",
             "ensure(ROOT)",
             'ensure(ROOT .. "/Config")',
+            'ensure(ROOT .. "/Config/Places")',
+            'ensure(ROOT .. "/Config/Profiles")',
             'ensure(ROOT .. "/Core")',
             'ensure(ROOT .. "/Features")',
             'ensure(ROOT .. "/UI")',

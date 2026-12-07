@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.32.3"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.33.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -30,9 +30,11 @@ local function import(path)
     return chunk()
 end
 
-local Config = import("Config/Default.lua")
+local PlaceRouter = import("Config/PlaceRouter.lua")
+local route = PlaceRouter.resolve(game.PlaceId)
+local Config = PlaceRouter.loadConfig(import("Config/Default.lua"), route, import)
 local HookUtil = import("Core/HookUtil.lua")
-local PlaceProfile = import("Config/PlaceProfile.lua")
+local PlaceProfile = import(route.profileModule)
 
 PlaceProfile.setHookUtil(HookUtil)
 PlaceProfile.forceRestoreGameHooks()
@@ -83,13 +85,25 @@ local Watermark = import("Features/Watermark.lua")
 local AntiAfk = import("Features/AntiAfk.lua")
 local UI = import("UI/Linoria.lua")
 
+if route.key == "generic" then
+    warn(
+        string.format(
+            "[Audit] PlaceId %s (%s) is not registered — generic profile (ESP/movement). Add a route in Config/PlaceRouter.lua",
+            tostring(game.PlaceId),
+            tostring(game.Name)
+        )
+    )
+else
+    print("[Audit] place profile:", route.key, route.label, "PlaceId", game.PlaceId)
+end
 local expected = Config.place and Config.place.expectedPlaceId or 0
 if expected ~= 0 and game.PlaceId ~= expected then
     warn(
         string.format(
-            "[Audit] PlaceId %s != expected %s (set Config/Default.lua or use 0 to allow)",
+            "[Audit] PlaceId %s != expected %s for profile %s",
             tostring(game.PlaceId),
-            tostring(expected)
+            tostring(expected),
+            tostring(route.key)
         )
     )
 end
@@ -99,6 +113,7 @@ local localPlayer = Services.Players.LocalPlayer
 
 local state = {
     config = Config,
+    placeRoute = route,
     services = Services,
     placeProfile = PlaceProfile,
     localPlayer = localPlayer,

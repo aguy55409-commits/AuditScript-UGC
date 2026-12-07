@@ -6,8 +6,8 @@ This is **not** a polished public cheat. It prioritizes **logging, dry-run modes
 
 ## Setup
 
-1. Set `Config/Default.lua` → `place.expectedPlaceId` to the beta place ID (or `0` to allow any place with a warning).
-2. `Config/PlaceProfile.lua` is pre-wired for PlaceId **126053292546368** (Ugc beta) from Potassium probes. See `DEV_HANDOFF.md` for net ids.
+1. `init.lua` loads a **place profile** from `Config/PlaceRouter.lua` using `game.PlaceId` (Ugc beta **126053292546368** → `Config/Profiles/Ugc.lua`).
+2. Unregistered places use `Config/Profiles/Generic.lua` (ESP/movement only). See `Config/Places/README.md` to add your new game.
 3. Load from disk:
 
 ```lua

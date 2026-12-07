@@ -32,7 +32,10 @@ function UI.build(ctx)
     end)
 
     local Window = Library:CreateWindow({
-        Title = "Audit · " .. tostring(getgenv().AUDIT_VERSION or "dev"),
+        Title = "Audit · "
+            .. tostring((state.config.place and state.config.place.gameName) or "game")
+            .. " · "
+            .. tostring(getgenv().AUDIT_VERSION or "dev"),
         Center = true,
         AutoShow = true,
         TabPadding = 10,
