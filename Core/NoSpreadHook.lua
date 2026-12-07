@@ -59,14 +59,13 @@ function NoSpreadHook.zeroWeaponBloom(weaponState)
     end)
 end
 
-function NoSpreadHook.maintainAllWeaponStates()
-    if not noSpreadOn() or not getgc then
+function NoSpreadHook.maintainCachedWeapon()
+    if not noSpreadOn() then
         return
     end
-    for _, v in ipairs(getgc(true)) do
-        if type(v) == "table" and rawget(v, "bloom") ~= nil and rawget(v, "localSeq") ~= nil then
-            NoSpreadHook.zeroWeaponBloom(v)
-        end
+    local pp = getgenv().BetaAudit and getgenv().BetaAudit.placeProfile
+    if pp and pp._lastWeaponState then
+        NoSpreadHook.zeroWeaponBloom(pp._lastWeaponState)
     end
 end
 
@@ -128,18 +127,6 @@ local function hookSpreadApi()
             end
             return orig(...)
         end,
-        bloomAt = function(orig, ...)
-            if noSpreadOn() then
-                return 0
-            end
-            return orig(...)
-        end,
-        totalError = function(orig, ...)
-            if noSpreadOn() then
-                return 0, 0
-            end
-            return orig(...)
-        end,
     }
     for key, handler in pairs(specs) do
         if type(Spread[key]) == "function" then
@@ -177,7 +164,6 @@ end
 
 function NoSpreadHook.install()
     if NoSpreadHook._installed then
-        NoSpreadHook.maintainAllWeaponStates()
         return true
     end
     local audit = getgenv().BetaAudit

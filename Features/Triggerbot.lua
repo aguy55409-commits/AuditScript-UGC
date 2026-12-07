@@ -3,7 +3,6 @@ local TargetSelect = nil
 local Triggerbot = {}
 Triggerbot.__index = Triggerbot
 
-local MIN_AUTO_GAP = 0.045
 local CENTER_FOV_DEG = 8
 
 local ACTIVATION_KEYS = {
@@ -18,6 +17,7 @@ function Triggerbot.new(app)
     return setmetatable({
         app = app,
         _hb = nil,
+        _holding = false,
         _lastShot = 0,
         _enemyParts = {},
         _enemyPartsAt = 0,
@@ -157,8 +157,7 @@ function Triggerbot:_raycastCrosshairEnemy()
     if not self:_visibleOk(lp, char, hit.Instance) then
         return false
     end
-    local aimPos = hit.Instance:IsA("BasePart") and hit.Instance.Position or hit.Position
-    return true, aimPos
+    return true
 end
 
 function Triggerbot:_fovCrosshairEnemy()
@@ -173,57 +172,42 @@ function Triggerbot:_fovCrosshairEnemy()
         visibleOnly = cfg and cfg.triggerbotVisibleOnly == true,
         useCameraRay = cfg and cfg.triggerbotVisibleOnly == true,
     })
-    if typeof(pos) ~= "Vector3" then
-        return false
-    end
-    return true, pos
+    return typeof(pos) == "Vector3"
 end
 
-function Triggerbot:_acquireTarget()
-    local ok, pos = self:_raycastCrosshairEnemy()
-    if ok then
-        return true, pos
+function Triggerbot:_onCrosshairEnemy()
+    if self:_raycastCrosshairEnemy() then
+        return true
     end
     return self:_fovCrosshairEnemy()
 end
 
-function Triggerbot:_prepWeapon(profile)
-    if not profile then
-        return nil
-    end
-    if profile.ensureWeaponHooks then
-        profile.ensureWeaponHooks()
-    end
-    local ws = profile.getWeaponState and profile.getWeaponState()
-    if not ws and profile.refreshWeaponState then
-        ws = profile.refreshWeaponState()
-    end
-    local fr = self.app.fireRateHook
-    if ws and fr and fr.zeroWeaponFireTimers then
-        fr.zeroWeaponFireTimers(ws)
-    end
-    return ws
+function Triggerbot:_userHoldingFire()
+    local UIS = self.app.services.UserInputService
+    return UIS and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 end
 
-function Triggerbot:_fireOnce(aimPos)
-    local profile = self.app.placeProfile
-    self:_prepWeapon(profile)
-
-    local opts = {}
-    if typeof(aimPos) == "Vector3" then
-        opts.aimPos = aimPos
+function Triggerbot:_releaseSynthetic()
+    if not self._holding then
+        return
     end
-
-    if profile and profile.emitClientFire and profile.emitClientFire(opts) then
-        return true
-    end
-    if profile and profile.invokePredictShot and profile.invokePredictShot() then
-        return true
-    end
-
     local vi = self:_virtual()
-    if vi and vi.click then
-        vi.click()
+    if vi and vi.setMouseButton1 then
+        vi.setMouseButton1(false)
+    end
+    self._holding = false
+end
+
+function Triggerbot:_virtualClick()
+    local vi = self:_virtual()
+    if not vi then
+        return false
+    end
+    if vi.click and vi.click() then
+        return true
+    end
+    if vi.setMouseButton1 and vi.setMouseButton1(true) then
+        vi.setMouseButton1(false)
         return true
     end
     return false
@@ -231,30 +215,50 @@ end
 
 function Triggerbot:_tick()
     if not self:_enabled() then
+        self:_releaseSynthetic()
         return
     end
     if not self:_activationOk() then
+        self:_releaseSynthetic()
         return
     end
     local UIS = self.app.services.UserInputService
     if UIS and UIS:GetFocusedTextBox() then
+        self:_releaseSynthetic()
         return
     end
 
-    local onTarget, aimPos = self:_acquireTarget()
+    local vi = self:_virtual()
+    if not vi then
+        return
+    end
+
+    local onTarget = self:_onCrosshairEnemy()
+    local throttle = self:_delay()
+
+    if throttle <= 0 then
+        if onTarget and not self:_userHoldingFire() then
+            if not self._holding and vi.setMouseButton1 and vi.setMouseButton1(true) then
+                self._holding = true
+            end
+        else
+            self:_releaseSynthetic()
+        end
+        return
+    end
+
+    self:_releaseSynthetic()
     if not onTarget then
         return
     end
-
-    local throttle = self:_delay()
-    if throttle <= 0 then
-        throttle = MIN_AUTO_GAP
+    if self:_userHoldingFire() then
+        return
     end
     local now = os.clock()
     if now - self._lastShot < throttle then
         return
     end
-    if not self:_fireOnce(aimPos) then
+    if not self:_virtualClick() then
         return
     end
     self._lastShot = now
@@ -266,27 +270,8 @@ function Triggerbot:start()
         return
     end
     TargetSelect = self.app.targetSelect
-    local profile = self.app.placeProfile
-    if profile and profile.ensureWeaponHooks then
-        profile.ensureWeaponHooks()
-    end
-    if profile and profile.syncNetEventHook then
-        pcall(profile.syncNetEventHook)
-    end
-    local fr = self.app.fireRateHook
-    if fr and fr.install then
-        pcall(fr.install, {
-            placeProfile = profile,
-            hookUtil = self.app.hookUtil,
-        })
-    end
-    pcall(function()
-        local cr = self.app.combatRemotes
-        if cr and cr.sync then
-            cr.sync()
-        end
-    end)
     self._lastShot = 0
+    self._holding = false
     self._enemyPartsAt = 0
     self._hb = self.app.services.RunService.Heartbeat:Connect(function()
         self:_tick()
@@ -294,6 +279,7 @@ function Triggerbot:start()
 end
 
 function Triggerbot:stop()
+    self:_releaseSynthetic()
     if self._hb then
         self._hb:Disconnect()
         self._hb = nil
