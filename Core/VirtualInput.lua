@@ -2,6 +2,12 @@
 
 local VirtualInput = {}
 
+local MOUSE_SYNONYMS = {
+    press = { "mouse1press", "mousedown", "mousebutton1down" },
+    release = { "mouse1release", "mouseup", "mousebutton1up" },
+    click = { "mouse1click", "mouse1click" },
+}
+
 local function genvFn(name)
     local g = getgenv and getgenv()
     if g and type(g[name]) == "function" then
@@ -10,6 +16,23 @@ local function genvFn(name)
     local v = rawget(_G, name)
     if type(v) == "function" then
         return v
+    end
+    local syn = rawget(_G, "syn") or (g and g.syn)
+    if type(syn) == "table" and type(syn[name]) == "function" then
+        return syn[name]
+    end
+    return nil
+end
+
+local function genvFnAny(names)
+    if type(names) ~= "table" then
+        return genvFn(names)
+    end
+    for _, name in ipairs(names) do
+        local fn = genvFn(name)
+        if fn then
+            return fn
+        end
     end
     return nil
 end
@@ -26,12 +49,12 @@ end
 function VirtualInput.setMouseButton1(down)
     down = down == true
     if down then
-        local press = genvFn("mouse1press")
+        local press = genvFnAny(MOUSE_SYNONYMS.press)
         if press then
             return pcall(press) == true
         end
     else
-        local release = genvFn("mouse1release")
+        local release = genvFnAny(MOUSE_SYNONYMS.release)
         if release then
             return pcall(release) == true
         end
@@ -43,20 +66,20 @@ function VirtualInput.setMouseButton1(down)
     end
     local x, y = viewportCenter()
     local ok = pcall(function()
-        vim:SendMouseButtonEvent(x, y, 0, down, game, 0)
+        vim:SendMouseButtonEvent(x, y, 0, down, game, down and 1 or 0)
     end)
     return ok == true
 end
 
 function VirtualInput.click()
-    local click = genvFn("mouse1click")
+    local click = genvFnAny(MOUSE_SYNONYMS.click)
     if click then
         return pcall(click) == true
     end
     if not VirtualInput.setMouseButton1(true) then
         return false
     end
-    task.wait(0.03)
+    task.wait(0.04)
     return VirtualInput.setMouseButton1(false)
 end
 

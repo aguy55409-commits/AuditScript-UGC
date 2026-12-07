@@ -3,6 +3,8 @@ local TargetSelect = nil
 local Triggerbot = {}
 Triggerbot.__index = Triggerbot
 
+local MIN_AUTO_GAP = 0.055
+
 local ACTIVATION_KEYS = {
     Always = true,
     Mouse2 = "MouseButton2",
@@ -15,7 +17,6 @@ function Triggerbot.new(app)
     return setmetatable({
         app = app,
         _hb = nil,
-        _holding = false,
         _lastShot = 0,
     }, Triggerbot)
 end
@@ -64,21 +65,6 @@ function Triggerbot:_activationOk()
     return true
 end
 
-function Triggerbot:_rayOrigin(cam)
-    cam = cam or workspace.CurrentCamera
-    if not cam then
-        return nil
-    end
-    local util = self.app.viewmodelUtil
-    if util and util.muzzlePosition then
-        local muzzle = util.muzzlePosition(cam)
-        if typeof(muzzle) == "Vector3" then
-            return muzzle
-        end
-    end
-    return cam.CFrame.Position
-end
-
 function Triggerbot:_centerScreenDir(cam)
     local vs = cam.ViewportSize
     local ray = cam:ViewportPointToRay(vs.X * 0.5, vs.Y * 0.5)
@@ -86,6 +72,16 @@ function Triggerbot:_centerScreenDir(cam)
         return cam.CFrame.LookVector
     end
     return ray.Direction.Unit
+end
+
+function Triggerbot:_rayIgnore(cam, lp)
+    local ignore = { lp.Character, cam }
+    if cam then
+        for _, child in ipairs(cam:GetChildren()) do
+            ignore[#ignore + 1] = child
+        end
+    end
+    return ignore
 end
 
 function Triggerbot:_playerFromInstance(inst)
@@ -109,19 +105,12 @@ function Triggerbot:_centerScreenHit()
     if not ts then
         return false
     end
-    local origin = self:_rayOrigin(cam)
-    if typeof(origin) ~= "Vector3" then
-        return false
-    end
+    local origin = cam.CFrame.Position
     local dir = self:_centerScreenDir(cam)
     local maxDist = self:_maxDistance()
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
-    local ignore = { lp.Character, cam }
-    for _, child in ipairs(cam:GetChildren()) do
-        ignore[#ignore + 1] = child
-    end
-    params.FilterDescendantsInstances = ignore
+    params.FilterDescendantsInstances = self:_rayIgnore(cam, lp)
     params.IgnoreWater = true
     local hit = workspace:Raycast(origin, dir * maxDist, params)
     if not hit or not hit.Instance then
@@ -149,7 +138,11 @@ function Triggerbot:_centerScreenHit()
             end
         end
     end
-    return true
+    local aimPos = hit.Position
+    if hit.Instance:IsA("BasePart") then
+        aimPos = hit.Instance.Position
+    end
+    return true, aimPos
 end
 
 function Triggerbot:_userHoldingFire()
@@ -157,75 +150,96 @@ function Triggerbot:_userHoldingFire()
     return UIS and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 end
 
-function Triggerbot:_releaseSynthetic()
-    if not self._holding then
-        return
+function Triggerbot:_ensureWeaponReady(profile)
+    if not profile then
+        return false
     end
-    local vi = self:_virtual()
-    if vi and vi.setMouseButton1 then
-        vi.setMouseButton1(false)
+    if profile.ensureWeaponHooks then
+        profile.ensureWeaponHooks()
     end
-    self._holding = false
+    if profile.getWeaponState then
+        local ws = profile.getWeaponState()
+        if ws then
+            return true
+        end
+        if profile._nextWeaponGcScan ~= nil then
+            profile._nextWeaponGcScan = 0
+            ws = profile.getWeaponState()
+            if ws then
+                return true
+            end
+        end
+        return false
+    end
+    return true
 end
 
-function Triggerbot:_fireOnce()
-    local vi = self:_virtual()
-    if vi and vi.click and vi.click() then
+function Triggerbot:_fireOnce(aimPos)
+    local profile = self.app.placeProfile
+    if not self:_ensureWeaponReady(profile) then
+        return false
+    end
+
+    local opts = {}
+    local cfg = self:_cfg()
+    local silent = self.app.silentAim
+    if silent and cfg and cfg.silentAim and silent.pickTarget then
+        local _, pos = silent:pickTarget()
+        if typeof(pos) == "Vector3" then
+            opts.aimPos = pos
+        end
+    end
+    if not opts.aimPos and typeof(aimPos) == "Vector3" then
+        opts.aimPos = aimPos
+    end
+
+    if profile.emitClientFire and profile.emitClientFire(opts) then
         return true
     end
-    local profile = self.app.placeProfile
-    if profile and profile.emitClientFire then
-        return profile.emitClientFire() == true
+    if profile.invokePredictShot and profile.invokePredictShot() then
+        return true
+    end
+
+    local vi = self:_virtual()
+    if vi and vi.click then
+        task.spawn(vi.click)
+        return true
     end
     return false
 end
 
 function Triggerbot:_tick()
     if not self:_enabled() then
-        self:_releaseSynthetic()
         return
     end
     if not self:_activationOk() then
-        self:_releaseSynthetic()
         return
     end
     local UIS = self.app.services.UserInputService
     if UIS and UIS:GetFocusedTextBox() then
-        self:_releaseSynthetic()
-        return
-    end
-    local vi = self:_virtual()
-    if not vi then
         return
     end
 
-    local onTarget = self:_centerScreenHit()
-    local throttle = self:_delay()
-
-    if throttle <= 0 then
-        if onTarget and not self:_userHoldingFire() then
-            if not self._holding and vi.setMouseButton1 and vi.setMouseButton1(true) then
-                self._holding = true
-            end
-        else
-            self:_releaseSynthetic()
-        end
-        return
-    end
-
-    self:_releaseSynthetic()
+    local onTarget, aimPos = self:_centerScreenHit()
     if not onTarget then
         return
     end
     if self:_userHoldingFire() then
         return
     end
+
+    local throttle = self:_delay()
+    if throttle <= 0 then
+        throttle = MIN_AUTO_GAP
+    end
     local now = os.clock()
     if now - self._lastShot < throttle then
         return
     end
+    if not self:_fireOnce(aimPos) then
+        return
+    end
     self._lastShot = now
-    self:_fireOnce()
 end
 
 function Triggerbot:start()
@@ -241,15 +255,16 @@ function Triggerbot:start()
     if profile and profile.syncNetEventHook then
         pcall(profile.syncNetEventHook)
     end
+    pcall(function()
+        self.app.combatRemotes and self.app.combatRemotes.sync and self.app.combatRemotes.sync()
+    end)
     self._lastShot = 0
-    self._holding = false
-    self._hb = self.app.services.RunService.RenderStepped:Connect(function()
+    self._hb = self.app.services.RunService.Heartbeat:Connect(function()
         self:_tick()
     end)
 end
 
 function Triggerbot:stop()
-    self:_releaseSynthetic()
     if self._hb then
         self._hb:Disconnect()
         self._hb = nil

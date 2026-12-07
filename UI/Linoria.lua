@@ -189,7 +189,7 @@ function UI.build(ctx)
 
     local TriggerBox = Tabs.Combat:AddRightGroupbox("Triggerbot")
     TriggerBox:AddToggle("Triggerbot", {
-        Text = "Triggerbot (virtual LMB)",
+        Text = "Triggerbot (auto fire)",
         Default = state.config.aim.triggerbot == true,
     })
     TriggerBox:AddSlider("TriggerbotDelay", {
