@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.28.0",
+  "version": "audit-0.29.0",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -33,7 +33,6 @@
     "Features/Triggerbot.lua",
     "Features/Backtrack.lua",
     "Features/AutoReload.lua",
-    "Features/AutoShoot.lua",
     "Features/Movement.lua",
     "Features/FovChanger.lua",
     "Features/Watermark.lua",

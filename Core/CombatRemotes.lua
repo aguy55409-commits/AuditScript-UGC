@@ -79,10 +79,7 @@ function CombatRemotes.combatPatchEnabled()
     if cfg.silentAim == true then
         return true
     end
-    if cfg.backtrack == true and cfg.backtrackAim ~= false then
-        return true
-    end
-    if cfg.autoShoot == true then
+    if cfg.backtrack == true then
         return true
     end
     return false

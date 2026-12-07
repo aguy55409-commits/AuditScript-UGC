@@ -1,6 +1,6 @@
 --[[ Beta Security Audit Toolkit — authorized testing only ]]
 
-getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.28.0"
+getgenv().AUDIT_VERSION = getgenv().AUDIT_VERSION or "audit-0.29.0"
 
 local ROOT = (getgenv and getgenv().AUDIT_ROOT) or "AuditScript"
 
@@ -80,7 +80,6 @@ local FovChanger = import("Features/FovChanger.lua")
 local Watermark = import("Features/Watermark.lua")
 local AntiAfk = import("Features/AntiAfk.lua")
 local AutoReload = import("Features/AutoReload.lua")
-local AutoShoot = import("Features/AutoShoot.lua")
 local UI = import("UI/Linoria.lua")
 
 local expected = Config.place and Config.place.expectedPlaceId or 0
@@ -155,7 +154,6 @@ state.fovChanger = FovChanger.new(state)
 state.watermark = Watermark.new(state)
 state.antiAfk = AntiAfk.new(state)
 state.autoReload = AutoReload.new(state)
-state.autoShoot = AutoShoot.new(state)
 
 local function movementActive()
     local m = Config.movement
@@ -233,7 +231,7 @@ local function applyFeatures()
     else
         state.recoilPull:stop()
     end
-    if a and (a.silentAim or a.autoShoot) then
+    if a and a.silentAim then
         state.silentAim:start()
     else
         state.silentAim:stop()
@@ -242,11 +240,6 @@ local function applyFeatures()
         state.autoReload:start()
     else
         state.autoReload:stop()
-    end
-    if a and a.autoShoot then
-        state.autoShoot:start()
-    else
-        state.autoShoot:stop()
     end
     if a and a.triggerbot then
         state.triggerbot:start()
@@ -258,8 +251,7 @@ local function applyFeatures()
     else
         state.backtrack:stop()
     end
-    local btAim = a and a.backtrack and a.backtrackAim ~= false
-    if a and (a.silentAim or a.recoilPull or a.triggerbot or btAim or a.autoShoot or a.autoReload) then
+    if a and (a.silentAim or a.recoilPull or a.triggerbot or a.backtrack or a.autoReload) then
         pcall(PlaceProfile.ensureWeaponHooks)
     end
     if PlaceProfile.syncNetEventHook then
@@ -286,7 +278,6 @@ local function shutdown()
     state.triggerbot:stop()
     state.backtrack:stop()
     state.autoReload:stop()
-    state.autoShoot:stop()
     if PlaceProfile.dispose then
         pcall(PlaceProfile.dispose)
     end

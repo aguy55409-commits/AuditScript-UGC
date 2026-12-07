@@ -41,12 +41,11 @@ function UI.build(ctx)
 
     local Tabs = {
         Combat = Window:AddTab("Combat"),
-        Aim = Window:AddTab("Aim"),
         Visuals = Window:AddTab("Visuals"),
         Player = Window:AddTab("Player"),
     }
 
-    local AimBox = Tabs.Aim:AddLeftGroupbox("Aimbot")
+    local AimBox = Tabs.Combat:AddLeftGroupbox("Aimbot")
     AimBox:AddToggle("Aimbot", {
         Text = "Aimbot",
         Default = state.config.aim.aimbot,
@@ -97,18 +96,6 @@ function UI.build(ctx)
     })
 
     local AssistBox = Tabs.Combat:AddLeftGroupbox("Combat assist")
-    AssistBox:AddToggle("AutoShoot", {
-        Text = "Auto shoot (FOV target)",
-        Default = state.config.aim.autoShoot == true,
-    })
-    AssistBox:AddSlider("AutoShootFov", {
-        Text = "Auto shoot FOV",
-        Default = state.config.aim.autoShootFov or 90,
-        Min = 10,
-        Max = 180,
-        Rounding = 0,
-        Suffix = "°",
-    })
     AssistBox:AddToggle("AutoReload", {
         Text = "Auto reload (empty mag)",
         Default = state.config.aim.autoReload == true,
@@ -130,7 +117,7 @@ function UI.build(ctx)
         Values = { "fov", "distance", "health" },
     })
 
-    local RecoilBox = Tabs.Aim:AddLeftGroupbox("Recoil")
+    local RecoilBox = Tabs.Combat:AddLeftGroupbox("Recoil")
     RecoilBox:AddToggle("RecoilPull", {
         Text = "Recoil pull (pulldown)",
         Default = state.config.aim.recoilPull,
@@ -202,19 +189,15 @@ function UI.build(ctx)
 
     local BacktrackBox = Tabs.Combat:AddRightGroupbox("Backtrack")
     BacktrackBox:AddToggle("Backtrack", {
-        Text = "Backtrack ghost (green)",
+        Text = "Lag backtrack (patch Fire)",
         Default = state.config.aim.backtrack == true,
     })
     BacktrackBox:AddSlider("BacktrackMs", {
-        Text = "History (ms)",
-        Default = state.config.aim.backtrackMs or 180,
-        Min = 40,
-        Max = 400,
+        Text = "Simulated ping (ms)",
+        Default = state.config.aim.backtrackMs or 400,
+        Min = 80,
+        Max = 600,
         Rounding = 0,
-    })
-    BacktrackBox:AddToggle("BacktrackAim", {
-        Text = "Hits count (patch Fire)",
-        Default = state.config.aim.backtrackAim ~= false,
     })
 
     local TriggerBox = Tabs.Combat:AddRightGroupbox("Triggerbot")
@@ -223,19 +206,11 @@ function UI.build(ctx)
         Default = state.config.aim.triggerbot == true,
     })
     TriggerBox:AddSlider("TriggerbotDelay", {
-        Text = "Throttle (0 = instant)",
-        Default = state.config.aim.triggerbotDelayMs or 0,
+        Text = "Delay between shots (ms)",
+        Default = state.config.aim.triggerbotDelayMs or 100,
         Min = 0,
-        Max = 500,
+        Max = 2000,
         Rounding = 0,
-    })
-    TriggerBox:AddSlider("TriggerbotFov", {
-        Text = "Detection FOV",
-        Default = state.config.aim.triggerbotFovDeg or 22,
-        Min = 2,
-        Max = 45,
-        Rounding = 0,
-        Suffix = "°",
     })
     TriggerBox:AddSlider("TriggerbotMaxDistance", {
         Text = "Max distance",
@@ -254,7 +229,7 @@ function UI.build(ctx)
         Values = { "Always", "Mouse2", "LeftShift", "LeftAlt", "E" },
     })
 
-    local AimRight = Tabs.Aim:AddRightGroupbox("Misc")
+    local AimRight = Tabs.Combat:AddRightGroupbox("Misc")
     AimRight:AddToggle("Spin", {
         Text = "Spin",
         Default = state.config.aim.spin,
@@ -501,15 +476,11 @@ function UI.build(ctx)
             aim.silentAimFov = optVal("SilentAimFov", aim.silentAimFov or 120)
             aim.silentVisibleOnly = toggleVal("SilentVisibleOnly", aim.silentVisibleOnly)
             aim.backtrack = toggleVal("Backtrack", aim.backtrack)
-            aim.backtrackMs = optVal("BacktrackMs", aim.backtrackMs or 180)
-            aim.backtrackAim = toggleVal("BacktrackAim", aim.backtrackAim ~= false)
+            aim.backtrackMs = optVal("BacktrackMs", aim.backtrackMs or 400)
             aim.triggerbot = toggleVal("Triggerbot", aim.triggerbot)
-            aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 0)
-            aim.triggerbotFovDeg = optVal("TriggerbotFov", aim.triggerbotFovDeg or 22)
+            aim.triggerbotDelayMs = optVal("TriggerbotDelay", aim.triggerbotDelayMs or 100)
             aim.triggerbotMaxDistance = optVal("TriggerbotMaxDistance", aim.triggerbotMaxDistance or 650)
             aim.triggerbotVisibleOnly = toggleVal("TriggerbotVisibleOnly", aim.triggerbotVisibleOnly == true)
-            aim.autoShoot = toggleVal("AutoShoot", aim.autoShoot)
-            aim.autoShootFov = optVal("AutoShootFov", aim.autoShootFov or 90)
             aim.autoReload = toggleVal("AutoReload", aim.autoReload)
             aim.predictionLead = toggleVal("PredictionLead", aim.predictionLead ~= false)
             aim.predictionMs = optVal("PredictionMs", aim.predictionMs or 85)
@@ -631,8 +602,6 @@ function UI.build(ctx)
         "SilentAim",
         "SilentVisibleOnly",
         "Backtrack",
-        "BacktrackAim",
-        "AutoShoot",
         "AutoReload",
         "PredictionLead",
         "Triggerbot",
@@ -676,11 +645,9 @@ function UI.build(ctx)
             "RecoilPullSpeed",
             "SilentAimFov",
             "BacktrackMs",
-            "AutoShootFov",
             "PredictionMs",
             "TargetPriority",
             "TriggerbotDelay",
-            "TriggerbotFov",
             "TriggerbotMaxDistance",
             "TriggerbotActivation",
             "WalkSpeed",

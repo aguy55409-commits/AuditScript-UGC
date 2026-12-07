@@ -23,7 +23,7 @@ function SilentAim:_firePatchActive()
     if not cfg then
         return false
     end
-    return cfg.silentAim == true or cfg.autoShoot == true
+    return cfg.silentAim == true
 end
 
 function SilentAim:_shotOrigin(cam)
@@ -43,8 +43,8 @@ end
 
 function SilentAim:pickTarget()
     local bt = self.app.backtrack
-    if bt and bt:enabled() and bt:crosshairOnGhost() then
-        local pos = bt.crosshairGhostPos and bt:crosshairGhostPos()
+    if bt and bt:enabled() and bt:crosshairOnLagTarget and bt:crosshairOnLagTarget() then
+        local pos = bt.pickFireAimPos and bt:pickFireAimPos()
         if typeof(pos) == "Vector3" then
             return nil, pos
         end
