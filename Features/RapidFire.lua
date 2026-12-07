@@ -34,11 +34,6 @@ function RapidFire:_gunState()
     return nil
 end
 
-function RapidFire:_aiming()
-    local UIS = self.app.services.UserInputService
-    return UIS and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-end
-
 function RapidFire:start()
     self:stop()
     if not self:_enabled() then
@@ -77,20 +72,9 @@ function RapidFire:start()
             return
         end
         local ws = self:_gunState()
-        if not ws then
-            return
-        end
-        local pacingNow = self.app.firePacing
-        local ads = self:_aiming()
-        if pacingNow and pacingNow.readyToEmit and not pacingNow.readyToEmit(ws, ads) then
-            return
-        end
         local frHook = self:_fireHook()
-        if frHook and frHook.zeroWeaponFireTimers then
+        if ws and frHook and frHook.zeroWeaponFireTimers then
             frHook.zeroWeaponFireTimers(ws)
-        end
-        if profile and profile.emitClientFire then
-            pcall(profile.emitClientFire, {})
         end
     end)
 end

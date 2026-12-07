@@ -139,7 +139,6 @@ local function wrapFn(owner, name, orig, hookUtil, deps)
             local ws = args[1]
             if gunEquipped(ws, deps) then
                 zeroFireTimers(ws)
-                return false
             end
             return oldFn(...)
         end
