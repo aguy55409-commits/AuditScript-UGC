@@ -1,0 +1,3 @@
+{
+  "source": "print('[AuditPlace]', game.PlaceId, game.Name)\nlocal RS = game:GetService('ReplicatedStorage')\nlocal shared = RS:FindFirstChild('Shared')\nprint('[AuditPlace] Shared', shared ~= nil)\nlocal rem = RS:FindFirstChild('Remotes')\nlocal fire = rem and rem:FindFirstChild('Fire')\nprint('[AuditPlace] Fire', fire and fire:GetFullName() or 'no')"
+}

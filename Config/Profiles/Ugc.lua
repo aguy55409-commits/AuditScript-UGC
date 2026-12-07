@@ -1,14 +1,11 @@
---[[
-  UGC beta (PlaceId 126053292546368) — wired from live Potassium probes.
-  PRIVATE: for authorized dev handoff only.
-]]
+--[[ Ugc tactical — Shared.Net / ClientWeaponState (beta + live place IDs in PlaceRouter). ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlaceProfile = {
     gameName = "Ugc",
-    placeId = 126053292546368,
+    placeId = game.PlaceId,
     netIds = {},
     _teams = {},
     _disposables = {},

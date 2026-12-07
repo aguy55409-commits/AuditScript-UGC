@@ -2,14 +2,21 @@
 
 local PlaceRouter = {}
 
-local UGC_PLACE = 126053292546368
+local UGC_BETA = 126053292546368
+local UGC_LIVE = 134649509355224
 
 local ROUTES = {
-    [UGC_PLACE] = {
+    [UGC_LIVE] = {
         key = "ugc",
-        label = "Ugc beta",
+        label = "Ugc",
         profileModule = "Config/Profiles/Ugc.lua",
         configModule = "Config/Places/Ugc.lua",
+    },
+    [UGC_BETA] = {
+        key = "ugc_beta",
+        label = "Ugc beta",
+        profileModule = "Config/Profiles/Ugc.lua",
+        configModule = "Config/Places/UgcBeta.lua",
     },
 }
 
@@ -63,9 +70,6 @@ function PlaceRouter.loadConfig(defaultConfig, route, import)
     cfg.place.gameName = (route and route.label) or cfg.place.gameName or "Audit"
     cfg.place.profileKey = route and route.key
     cfg.place.activePlaceId = game.PlaceId
-    if route and route.key == "ugc" then
-        cfg.place.expectedPlaceId = UGC_PLACE
-    end
     return cfg
 end
 

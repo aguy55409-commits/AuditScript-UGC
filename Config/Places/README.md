@@ -24,4 +24,9 @@
 
 4. Add the new files to `tools/bundle_for_potassium.py` `REL_FILES`.
 
-Registered: **Ugc beta** → `126053292546368` → `Profiles/Ugc.lua`.
+Registered (same `Profiles/Ugc.lua`):
+
+| PlaceId | Route key | Config |
+|---------|-----------|--------|
+| **134649509355224** | `ugc` (live — probed from your client) | `Places/Ugc.lua` |
+| **126053292546368** | `ugc_beta` | `Places/UgcBeta.lua` |

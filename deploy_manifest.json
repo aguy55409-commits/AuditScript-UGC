@@ -1,5 +1,5 @@
 {
-  "version": "audit-0.33.0",
+  "version": "audit-0.33.1",
   "repo": "aguy55409-commits/AuditScript-UGC",
   "branch": "main",
   "files": [
@@ -7,6 +7,7 @@
     "Config/Default.lua",
     "Config/PlaceRouter.lua",
     "Config/Places/Ugc.lua",
+    "Config/Places/UgcBeta.lua",
     "Config/Places/Generic.lua",
     "Config/Profiles/Ugc.lua",
     "Config/Profiles/Generic.lua",

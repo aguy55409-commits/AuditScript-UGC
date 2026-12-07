@@ -1,8 +1,8 @@
---[[ UGC beta — config overrides when PlaceId == 126053292546368 ]]
+--[[ Ugc (live) — PlaceId from Potassium probe ]]
 
 return {
     place = {
-        gameName = "Ugc beta",
-        expectedPlaceId = 126053292546368,
+        gameName = "Ugc",
+        expectedPlaceId = 134649509355224,
     },
 }
