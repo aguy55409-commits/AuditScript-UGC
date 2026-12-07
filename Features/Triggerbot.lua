@@ -3,7 +3,8 @@ local TargetSelect = nil
 local Triggerbot = {}
 Triggerbot.__index = Triggerbot
 
-local MIN_AUTO_GAP = 0.055
+local MIN_AUTO_GAP = 0.045
+local CENTER_FOV_DEG = 8
 
 local ACTIVATION_KEYS = {
     Always = true,
@@ -18,6 +19,8 @@ function Triggerbot.new(app)
         app = app,
         _hb = nil,
         _lastShot = 0,
+        _enemyParts = {},
+        _enemyPartsAt = 0,
     }, Triggerbot)
 end
 
@@ -74,14 +77,29 @@ function Triggerbot:_centerScreenDir(cam)
     return ray.Direction.Unit
 end
 
-function Triggerbot:_rayIgnore(cam, lp)
-    local ignore = { lp.Character, cam }
-    if cam then
-        for _, child in ipairs(cam:GetChildren()) do
-            ignore[#ignore + 1] = child
+function Triggerbot:_refreshEnemyParts()
+    local now = os.clock()
+    if now - self._enemyPartsAt < 0.35 and #self._enemyParts > 0 then
+        return self._enemyParts
+    end
+    self._enemyPartsAt = now
+    local list = {}
+    local lp = self.app.localPlayer
+    local ts = TargetSelect or self.app.targetSelect
+    for _, plr in ipairs(self.app.services.Players:GetPlayers()) do
+        if plr ~= lp and self.app.team:isEnemy(plr) and plr.Character then
+            if ts and ts.isLiving and not ts.isLiving(plr.Character) then
+                continue
+            end
+            for _, d in ipairs(plr.Character:GetDescendants()) do
+                if d:IsA("BasePart") and d.Transparency < 1 then
+                    list[#list + 1] = d
+                end
+            end
         end
     end
-    return ignore
+    self._enemyParts = list
+    return list
 end
 
 function Triggerbot:_playerFromInstance(inst)
@@ -95,92 +113,106 @@ function Triggerbot:_playerFromInstance(inst)
     return self.app.services.Players:GetPlayerFromCharacter(model)
 end
 
-function Triggerbot:_centerScreenHit()
+function Triggerbot:_visibleOk(lp, char, aimPart)
+    local cfg = self:_cfg()
+    if not cfg or cfg.triggerbotVisibleOnly ~= true then
+        return true
+    end
+    local vis = self.app.visibility
+    if vis and vis.canSeePartFromCamera and aimPart and aimPart:IsA("BasePart") then
+        return vis.canSeePartFromCamera(lp.Character, char, aimPart)
+    end
+    if vis and vis.canSeeCharacter then
+        return vis.canSeeCharacter(lp.Character, char)
+    end
+    return true
+end
+
+function Triggerbot:_raycastCrosshairEnemy()
     local lp = self.app.localPlayer
     local cam = workspace.CurrentCamera
     if not cam or not lp or not lp.Character then
         return false
     end
-    local ts = TargetSelect or self.app.targetSelect
-    if not ts then
+    local parts = self:_refreshEnemyParts()
+    if #parts == 0 then
         return false
     end
     local origin = cam.CFrame.Position
     local dir = self:_centerScreenDir(cam)
     local maxDist = self:_maxDistance()
     local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = self:_rayIgnore(cam, lp)
+    params.FilterType = Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances = parts
     params.IgnoreWater = true
     local hit = workspace:Raycast(origin, dir * maxDist, params)
     if not hit or not hit.Instance then
         return false
     end
     local plr = self:_playerFromInstance(hit.Instance)
-    if not plr or plr == lp or not self.app.team:isEnemy(plr) then
+    if not plr or plr == lp then
         return false
     end
     local char = plr.Character
-    if not char or not ts.isLiving or not ts.isLiving(char) then
+    if not self:_visibleOk(lp, char, hit.Instance) then
         return false
     end
-    local cfg = self:_cfg()
-    if cfg and cfg.triggerbotVisibleOnly == true then
-        local vis = self.app.visibility
-        local aimPart = hit.Instance
-        if vis and vis.canSeePartFromCamera and aimPart:IsA("BasePart") then
-            if not vis.canSeePartFromCamera(lp.Character, char, aimPart) then
-                return false
-            end
-        elseif vis and vis.canSeeCharacter then
-            if not vis.canSeeCharacter(lp.Character, char) then
-                return false
-            end
-        end
-    end
-    local aimPos = hit.Position
-    if hit.Instance:IsA("BasePart") then
-        aimPos = hit.Instance.Position
-    end
+    local aimPos = hit.Instance:IsA("BasePart") and hit.Instance.Position or hit.Position
     return true, aimPos
 end
 
-function Triggerbot:_userHoldingFire()
-    local UIS = self.app.services.UserInputService
-    return UIS and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+function Triggerbot:_fovCrosshairEnemy()
+    local ts = TargetSelect or self.app.targetSelect
+    if not ts or not ts.pickBest then
+        return false
+    end
+    local cfg = self:_cfg()
+    local _, pos = ts.pickBest(self.app, {
+        fovDeg = CENTER_FOV_DEG,
+        maxDistance = self:_maxDistance(),
+        visibleOnly = cfg and cfg.triggerbotVisibleOnly == true,
+        useCameraRay = cfg and cfg.triggerbotVisibleOnly == true,
+    })
+    if typeof(pos) ~= "Vector3" then
+        return false
+    end
+    return true, pos
 end
 
-function Triggerbot:_ensureWeaponReady(profile)
+function Triggerbot:_acquireTarget()
+    local ok, pos = self:_raycastCrosshairEnemy()
+    if ok then
+        return true, pos
+    end
+    return self:_fovCrosshairEnemy()
+end
+
+function Triggerbot:_prepWeapon(profile)
     if not profile then
-        return false
+        return nil
     end
     if profile.ensureWeaponHooks then
         profile.ensureWeaponHooks()
     end
-    if profile.getWeaponState then
-        local ws = profile.getWeaponState()
-        if ws then
-            return true
-        end
-        if profile._nextWeaponGcScan ~= nil then
-            profile._nextWeaponGcScan = 0
-            ws = profile.getWeaponState()
-            if ws then
-                return true
-            end
-        end
-        return false
+    local ws = profile.getWeaponState and profile.getWeaponState()
+    if not ws and profile.refreshWeaponState then
+        ws = profile.refreshWeaponState()
     end
-    return true
+    local fr = self.app.fireRateHook
+    if ws and fr and fr.zeroWeaponFireTimers then
+        fr.zeroWeaponFireTimers(ws)
+    end
+    return ws
 end
 
 function Triggerbot:_fireOnce(aimPos)
     local profile = self.app.placeProfile
-    if not self:_ensureWeaponReady(profile) then
-        return false
-    end
+    self:_prepWeapon(profile)
 
     local opts = {}
+    if typeof(aimPos) == "Vector3" then
+        opts.aimPos = aimPos
+    end
     local cfg = self:_cfg()
     local silent = self.app.silentAim
     if silent and cfg and cfg.silentAim and silent.pickTarget then
@@ -189,20 +221,17 @@ function Triggerbot:_fireOnce(aimPos)
             opts.aimPos = pos
         end
     end
-    if not opts.aimPos and typeof(aimPos) == "Vector3" then
-        opts.aimPos = aimPos
-    end
 
-    if profile.emitClientFire and profile.emitClientFire(opts) then
+    if profile and profile.emitClientFire and profile.emitClientFire(opts) then
         return true
     end
-    if profile.invokePredictShot and profile.invokePredictShot() then
+    if profile and profile.invokePredictShot and profile.invokePredictShot() then
         return true
     end
 
     local vi = self:_virtual()
     if vi and vi.click then
-        task.spawn(vi.click)
+        vi.click()
         return true
     end
     return false
@@ -220,11 +249,8 @@ function Triggerbot:_tick()
         return
     end
 
-    local onTarget, aimPos = self:_centerScreenHit()
+    local onTarget, aimPos = self:_acquireTarget()
     if not onTarget then
-        return
-    end
-    if self:_userHoldingFire() then
         return
     end
 
@@ -255,6 +281,13 @@ function Triggerbot:start()
     if profile and profile.syncNetEventHook then
         pcall(profile.syncNetEventHook)
     end
+    local fr = self.app.fireRateHook
+    if fr and fr.install then
+        pcall(fr.install, {
+            placeProfile = profile,
+            hookUtil = self.app.hookUtil,
+        })
+    end
     pcall(function()
         local cr = self.app.combatRemotes
         if cr and cr.sync then
@@ -262,6 +295,7 @@ function Triggerbot:start()
         end
     end)
     self._lastShot = 0
+    self._enemyPartsAt = 0
     self._hb = self.app.services.RunService.Heartbeat:Connect(function()
         self:_tick()
     end)

@@ -113,7 +113,12 @@ local function weaponStateReady(ws)
     return type(slot) == "table" and type(slot.id) == "string"
 end
 
-function PlaceProfile.getWeaponState()
+function PlaceProfile.refreshWeaponState()
+    PlaceProfile._nextWeaponGcScan = 0
+    return PlaceProfile.getWeaponState(true)
+end
+
+function PlaceProfile.getWeaponState(forceScan)
     if weaponStateReady(PlaceProfile._lastWeaponState) then
         return PlaceProfile._lastWeaponState
     end
@@ -122,10 +127,10 @@ function PlaceProfile.getWeaponState()
         return nil
     end
     local now = os.clock()
-    if now < (PlaceProfile._nextWeaponGcScan or 0) then
+    if not forceScan and now < (PlaceProfile._nextWeaponGcScan or 0) then
         return nil
     end
-    PlaceProfile._nextWeaponGcScan = now + 2.5
+    PlaceProfile._nextWeaponGcScan = now + (forceScan and 0.35 or 2.5)
     for _, v in ipairs(getgc(true)) do
         if weaponStateReady(v) then
             PlaceProfile._lastWeaponState = v
@@ -633,14 +638,17 @@ local function resolveShotContext(ws, template)
         weaponConfig = nil
         local wcMod = mods.WeaponConfig
         if wcMod and type(wcMod.get) == "function" then
-            weaponConfig = wcMod.get(equipped.id)
+            local okCfg, cfg = pcall(wcMod.get, equipped.id)
+            if okCfg and type(cfg) == "table" then
+                weaponConfig = cfg
+            end
         end
     end
-    if type(weaponConfig) ~= "table" then
-        return nil
-    end
+    local UIS = game:GetService("UserInputService")
     local altFire = template and template.flag1 == true or false
-    local ads = template and template.flag2 == true or false
+    local ads = template and template.flag2 == true
+        or (UIS and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2))
+        or false
     return {
         equipped = equipped,
         weaponConfig = weaponConfig,
@@ -676,7 +684,7 @@ function PlaceProfile.emitClientFire(opts)
         return false
     end
     PlaceProfile.ensureWeaponHooks()
-    local ws = PlaceProfile.getWeaponState()
+    local ws = PlaceProfile.getWeaponState() or PlaceProfile.refreshWeaponState()
     if not ws then
         return false
     end
