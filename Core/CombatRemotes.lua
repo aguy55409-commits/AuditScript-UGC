@@ -71,7 +71,9 @@ local function findFireRemote()
 end
 
 function CombatRemotes.combatPatchEnabled()
-    return false
+    local audit = getgenv().BetaAudit
+    local cfg = audit and audit.config and audit.config.aim
+    return cfg and cfg.rapidFire == true
 end
 
 function CombatRemotes.hookNeeded()

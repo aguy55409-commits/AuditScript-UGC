@@ -100,6 +100,25 @@ function WeaponEquip.weaponStateScore(ws)
     return 0
 end
 
+function WeaponEquip.equippedWeaponConfig(ws)
+    if type(ws) ~= "table" then
+        return nil
+    end
+    local m = meta()
+    local eq = m.equipped and m.equipped(ws)
+    if type(eq) ~= "table" or type(eq.id) ~= "string" then
+        return nil
+    end
+    if not m.getConfig then
+        return nil
+    end
+    local ok, cfg = pcall(m.getConfig, eq.id)
+    if ok and type(cfg) == "table" then
+        return cfg
+    end
+    return nil
+end
+
 function WeaponEquip.warm()
     meta()
 end

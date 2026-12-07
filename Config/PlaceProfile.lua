@@ -203,7 +203,9 @@ local function captureAuditOrigNetEvent()
 end
 
 local function combatFirePatchOn()
-    return false
+    local audit = getgenv().BetaAudit
+    local cfg = audit and audit.config and audit.config.aim
+    return cfg and cfg.rapidFire == true
 end
 
 function PlaceProfile.requestReload()
@@ -245,6 +247,19 @@ local function patchOneFirePayload(audit, payload)
     local util = audit.firePayloadUtil
     if util and util.looksLikePayload and not util.looksLikePayload(payload) then
         return
+    end
+    local cfg = audit.config and audit.config.aim
+    if not cfg or cfg.rapidFire ~= true then
+        return
+    end
+    local we = audit.weaponEquip
+    local pacing = audit.firePacing
+    local ws = PlaceProfile._lastWeaponState
+    if not we or not pacing or not we.isGunEquippedState or not we.isGunEquippedState(ws) then
+        return
+    end
+    if pacing.alignOutboundPayload then
+        pacing.alignOutboundPayload(payload, ws)
     end
 end
 

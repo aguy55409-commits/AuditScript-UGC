@@ -80,7 +80,7 @@ function UI.build(ctx)
 
     local AssistBox = Tabs.Combat:AddLeftGroupbox("Combat assist")
     AssistBox:AddToggle("RapidFire", {
-        Text = "Rapid fire (equipped gun)",
+        Text = "Rapid fire (server Fire path)",
         Default = state.config.aim.rapidFire == true,
     })
     AssistBox:AddToggle("PredictionLead", {

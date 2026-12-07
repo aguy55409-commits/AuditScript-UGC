@@ -139,11 +139,7 @@ local function wrapFn(owner, name, orig, hookUtil, deps)
             local ws = args[1]
             if gunEquipped(ws, deps) then
                 zeroFireTimers(ws)
-                local ok, result = pcall(oldFn, ...)
-                if ok and result == true then
-                    return true
-                end
-                return true
+                return false
             end
             return oldFn(...)
         end
