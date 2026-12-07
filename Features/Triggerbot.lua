@@ -256,7 +256,10 @@ function Triggerbot:start()
         pcall(profile.syncNetEventHook)
     end
     pcall(function()
-        self.app.combatRemotes and self.app.combatRemotes.sync and self.app.combatRemotes.sync()
+        local cr = self.app.combatRemotes
+        if cr and cr.sync then
+            cr.sync()
+        end
     end)
     self._lastShot = 0
     self._hb = self.app.services.RunService.Heartbeat:Connect(function()
